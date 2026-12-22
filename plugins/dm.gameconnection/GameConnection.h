@@ -45,6 +45,12 @@ public:
     //   * optionally dmap it
     //   * make sure game is started afresh
     void restartGame(bool dmap);
+    // Code Modification - Dhewm3 Link: saves the map, builds it if wanted, and starts it in dhewm3.
+    // The game is started first if it isn't running.
+    void playInDhewm3(bool build, bool fromCamera);
+    // True if the current game is dhewm3, which supports fewer features than The Dark Mod.
+    bool isDhewm3() const { return _isDhewm3; }
+    // End of Code Modification - Dhewm3 Link
     // Returns true iff restartGame sequence is currently in progress.
     bool isGameRestarting() const;
 
@@ -122,6 +128,8 @@ private:
     bool _autoReloadMap = false;
     // True when "setAlwaysUpdateMapEnabled" is enabled.
     bool _updateMapAlways = false;
+
+    bool _isDhewm3 = false; // Code Modification - Dhewm3 Link
 
     // True when restartGame procedure is executed.
     bool _restartInProgress = false;

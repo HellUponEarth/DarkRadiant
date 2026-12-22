@@ -15,6 +15,8 @@
 
 #include "string/case_conv.h"
 #include "string/trim.h"
+#include <algorithm> // Code Modification - Dhewm3 Materials
+#include <cstdlib>   // Code Modification - Dhewm3 Materials
 #include <iostream>
 
 #include "scene/shaders/ShaderExpression.h"
@@ -53,6 +55,7 @@ ShaderTemplate::ShaderTemplate(const ShaderTemplate& other) :
     _renderBumpFlatArguments(other._renderBumpFlatArguments),
     _parseFlags(other._parseFlags),
     _guiDeclName(other._guiDeclName),
+    _engineStatements(other._engineStatements), // Code Modification - Dhewm3 Materials
     _frobStageType(other._frobStageType)
 {
     _editorTex = other._editorTex ? MapExpression::createForString(other._editorTex->getExpressionString()) : MapExpressionPtr();
@@ -1307,6 +1310,89 @@ bool ShaderTemplate::saveLayer()
     return true;
 }
 
+// Code Modification - Dhewm3 Materials: the keywords added by our engine (neo/renderer/Material.cpp).
+bool ShaderTemplate::parseEngineKeywords(parser::DefTokeniser& tokeniser, const std::string& token)
+{
+    enum class Argument
+    {
+        Name,
+        Image,          // an image program
+        Number,
+        OptionalNumber,
+    };
+
+    struct Keyword
+    {
+        const char* name;
+        std::vector<Argument> arguments;
+    };
+
+    using A = Argument;
+    static const std::vector<Keyword> Keywords
+    {
+        { "virtualTexture", { A::Name } },
+        { "meshDecal", {} },
+        { "noMeshDecal", {} },
+        { "pbrMap", { A::Image } },
+        { "pbrParms", { A::Number, A::Number } },                       // roughness, metalness
+        { "postProcessOverlay", { A::Name } },
+        { "blendLayer", { A::Name, A::OptionalNumber } },               // material, scale
+        { "blendContrast", { A::Number } },
+        { "subsurface", {} },
+        { "subsurfaceParms", { A::Number, A::Number } },                // strength, width
+        { "subsurfaceMap", { A::Image } },
+        { "noSubsurface", {} },
+        { "sway", { A::Number, A::Number, A::Number } },                // amplitude, frequency, height
+        { "flutter", { A::Number, A::Number, A::Number } },             // amplitude, frequency, length
+        { "displacementMap", { A::Image } },
+        { "displacementParms", { A::Number, A::Number } },              // scale, bias
+        { "noDisplacement", {} },
+        { "silPOM", {} },
+        { "silPOMParms", { A::Number, A::OptionalNumber } },            // depth, bias
+        { "noSilPOM", {} },
+    };
+
+    auto keyword = std::find_if(Keywords.begin(), Keywords.end(), [&](const Keyword& candidate)
+    {
+        return string::to_lower_copy(candidate.name) == token;
+    });
+
+    if (keyword == Keywords.end()) return false;
+
+    auto isNumber = [](const std::string& text)
+    {
+        char* end = nullptr;
+        std::strtod(text.c_str(), &end);
+        return !text.empty() && *end == '\0';
+    };
+
+    std::string statement = keyword->name;
+
+    for (auto argument : keyword->arguments)
+    {
+        // The optional number ends with the line in the engine. There are no line breaks here, but no
+        // material keyword starts with a number.
+        if (argument == Argument::OptionalNumber && (!tokeniser.hasMoreTokens() || !isNumber(tokeniser.peek())))
+        {
+            break;
+        }
+
+        if (argument == Argument::Image)
+        {
+            auto image = MapExpression::createForToken(tokeniser);
+            statement += " " + (image ? image->getExpressionString() : std::string("_white"));
+        }
+        else
+        {
+            statement += " " + tokeniser.nextToken();
+        }
+    }
+
+    _engineStatements.push_back(statement);
+    return true;
+}
+// End of Code Modification - Dhewm3 Materials
+
 void ShaderTemplate::clear()
 {
     _layers.clear();
@@ -1330,6 +1416,7 @@ void ShaderTemplate::clear()
     _polygonOffset = 0.0f;
     _coverage = Material::MC_UNDETERMINED;
     _parseFlags = 0;
+    _engineStatements.clear(); // Code Modification - Dhewm3 Materials
     _frobStageType = Material::FrobStageType::Default;
     _frobStageMapExpression.reset();
     _frobStageRgbParameter[0].set(0, 0, 0);
@@ -1380,6 +1467,7 @@ void ShaderTemplate::parseFromTokens(parser::DefTokeniser& tokeniser)
                     if (parseSurfaceFlags(tokeniser, token)) continue;
                     if (parseMaterialType(tokeniser, token)) continue;
                     if (parseFrobstageKeywords(tokeniser, token)) continue;
+                    if (parseEngineKeywords(tokeniser, token)) continue; // Code Modification - Dhewm3 Materials
 
                     rWarning() << "Material keyword not recognised: " << token << std::endl;
 

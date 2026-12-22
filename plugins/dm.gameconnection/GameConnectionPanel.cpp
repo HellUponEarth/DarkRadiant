@@ -39,6 +39,18 @@ GameConnectionPanel::GameConnectionPanel(wxWindow* parent) :
 #else
     _connectedActivityIndicator = findNamedObject<wxStaticBitmap>(this, "ConnectedActivityIndicator");
 #endif
+
+    // Code Modification - Dhewm3 Link: dhewm3 can't replace parts of a running map, so there's nothing these could do
+    if (Impl().isDhewm3())
+    {
+        for (const auto* name : { "m_staticText9", "MapFileReloadNowButton", "MapFileReloadOnSaveCheckbox", "m_staticText10",
+            "HotReloadUpdateNowButton", "HotReloadUpdateOnChangeCheckbox", "RespawnSelectedButton" })
+        {
+            findNamedObject<wxWindow>(this, name)->Hide();
+        }
+    }
+    // End of Code Modification - Dhewm3 Link
+
     SetMinSize(mainPanel->GetEffectiveMinSize());
     Layout();
 

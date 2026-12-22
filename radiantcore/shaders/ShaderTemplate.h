@@ -110,6 +110,11 @@ public:
     // The three ambient rim colour expressions (empty if not defined)
     IShaderExpression::Ptr _ambientRimColour[3];
 
+    // Code Modification - Dhewm3 Materials: DarkRadiant's preview has no use for these, but saving a material
+    // without them would remove the settings from the game. Complete statements, in the order of the material.
+    std::vector<std::string> _engineStatements;
+    // End of Code Modification - Dhewm3 Materials
+
     Material::FrobStageType _frobStageType;
     MapExpressionPtr _frobStageMapExpression;
     Vector3 _frobStageRgbParameter[2];
@@ -168,6 +173,14 @@ public:
 	{
 		_name = name;
 	}
+
+    // Code Modification - Dhewm3 Materials
+    const std::vector<std::string>& getEngineStatements()
+    {
+        ensureParsed();
+        return _engineStatements;
+    }
+    // End of Code Modification - Dhewm3 Materials
 
 	const std::string& getDescription()
 	{
@@ -612,6 +625,7 @@ private:
 	bool parseMaterialType(parser::DefTokeniser&, const std::string&);
 	bool parseCondition(parser::DefTokeniser&, const std::string&);
 	bool parseFrobstageKeywords(parser::DefTokeniser&, const std::string&);
+    bool parseEngineKeywords(parser::DefTokeniser& tokeniser, const std::string& token); // Code Modification - Dhewm3 Materials
 
     // Parses a vector3 "(x y z)" into Vector3(x,y,z) or a single float "x" into a Vector3(x,x,x)
 	Vector3 parseScalarOrVector3(parser::DefTokeniser&);
