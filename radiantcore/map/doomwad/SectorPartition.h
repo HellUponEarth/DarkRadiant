@@ -40,6 +40,10 @@ struct Piece
     int sector = -1; // -1 = solid
 };
 
+// The part of a convex polygon where side * (distance to the line) >= 0. The distances are the ones of the
+// polygon's corners.
+std::vector<PieceEdge> clipPolygon(const std::vector<PieceEdge>& polygon, const std::vector<double>& distances, int side, int line);
+
 class SectorPartition
 {
 private:

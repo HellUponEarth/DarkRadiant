@@ -23,6 +23,12 @@ struct ConversionSettings
     // Closed doors have no height in Doom, they would block the way. This opens the doorways.
     bool openDoors = true;
 
+    // Doom's player climbs 24 units at once, that is too high in Doom 3 after scaling. This adds steps in between.
+    bool addSteps = true;
+
+    // See-through walls like grates and bars, as thin brushes
+    bool addGrates = true;
+
     // The two entities a map needs to be walked through in the game
     bool addPlayerStart = true;
     bool addPreviewLight = true;
@@ -33,6 +39,8 @@ struct ConversionResult
     std::string mapText;            // the converted map in Doom 3 map format
     std::size_t numBrushes = 0;
     std::size_t numOpenedDoors = 0;
+    std::size_t numSteps = 0;       // brushes of the steps that were added
+    std::size_t numGrates = 0;
 };
 
 // Converts the geometry of 1993 Doom maps to brushes. Nothing else is taken from the WAD.

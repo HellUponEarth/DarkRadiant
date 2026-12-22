@@ -17,6 +17,8 @@ namespace blockout
     constexpr const char* const Floor = "textures/blockout/floor";
     constexpr const char* const Ceiling = "textures/blockout/ceiling";
     constexpr const char* const Sky = "textures/blockout/sky";
+    constexpr const char* const Grate = "textures/blockout/grate";
+    constexpr const char* const PassableGrate = "textures/blockout/grate_passable";
     constexpr const char* const Light = "lights/blockout_preview";
     constexpr const char* const Hidden = "textures/common/caulk"; // part of Doom 3
 }

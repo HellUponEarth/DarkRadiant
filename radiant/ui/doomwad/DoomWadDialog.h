@@ -21,6 +21,8 @@ private:
     IDialog::Handle _map;
     IDialog::Handle _scale;
     IDialog::Handle _openDoors;
+    IDialog::Handle _steps;
+    IDialog::Handle _grates;
     IDialog::Handle _playerStart;
     IDialog::Handle _previewLight;
 

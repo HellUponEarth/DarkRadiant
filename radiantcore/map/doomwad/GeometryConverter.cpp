@@ -3,11 +3,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <limits>
 #include <locale>
 #include <map>
 #include <set>
 #include <sstream>
+#include <tuple>
 
 #include "SectorPartition.h"
 
@@ -27,6 +29,15 @@ namespace
     // dmap throws away brushes that are too thin, which leaves a hole in the map
     constexpr double MinWidth = 0.75;
     constexpr double ThinBrushPadding = 1;
+
+    // What Doom's player can step up and fit into
+    constexpr int DoomStepHeight = 24;
+    constexpr int DoomPlayerHeight = 56;
+    constexpr double MaxTreadDepth = 12; // of a step that is added
+
+    constexpr double GrateThickness = 2;
+
+    constexpr double Doom3StepHeight = 16; // pm_stepsize, in Doom 3 units
 
     // Doom 3 units per repetition of the blockout textures
     constexpr double TextureSize = 128;
@@ -140,6 +151,9 @@ namespace
 
         std::ostringstream _out;
         std::size_t _numBrushes = 0;
+        std::size_t _numSteps = 0;
+        std::vector<std::pair<Piece, double>> _stepTops; // areas of the added steps and their height
+        std::size_t _numGrates = 0;
 
     public:
         GeometryConverter(const MapData& map, const ConversionSettings& settings) :
@@ -188,6 +202,8 @@ namespace
             writeSolids(solid, solidGroups);
             writeFloors();
             writeCeilings();
+            if (_settings.addSteps) writeSteps();
+            if (_settings.addGrates) writeGrates();
 
             _out << "}\n";
 
@@ -196,6 +212,8 @@ namespace
             ConversionResult result;
             result.mapText = _out.str();
             result.numBrushes = _numBrushes;
+            result.numSteps = _numSteps;
+            result.numGrates = _numGrates;
             return result;
         }
 
@@ -481,6 +499,342 @@ namespace
             }
         }
 
+        // A place where the player steps up from one floor to another. It's on one of the cut lines.
+        struct Rise
+        {
+            int line;
+            int side; // the normal of the line multiplied by this points to the lower floor
+            int low;
+            int high;
+
+            bool operator<(const Rise& other) const
+            {
+                return std::tie(line, side, low, high) < std::tie(other.line, other.side, other.low, other.high);
+            }
+        };
+
+        struct Section
+        {
+            double begin;   // along the line
+            double end;
+            std::set<std::size_t> lower; // open pieces with the lower floor
+        };
+
+        // Adds steps where the player of Doom could climb a floor that is too high for the one of Doom 3
+        void writeSteps()
+        {
+            std::map<Rise, std::vector<Section>> rises;
+
+            for (const auto& piece : _open)
+            {
+                const auto& high = sectorOf(piece);
+
+                for (std::size_t e = 0; e < piece.edges.size(); ++e)
+                {
+                    const auto& edge = piece.edges[e];
+                    const auto& line = _lines[edge.line];
+                    const auto& next = piece.edges[(e + 1) % piece.edges.size()].start;
+                    auto position = [&](const Point& p) { return -line.ny * p.x + line.nx * p.y; };
+
+                    foreachOpenBehindEdge(piece, e, [&](const Piece& other)
+                    {
+                        const auto& low = sectorOf(other);
+                        auto height = high.floor - low.floor;
+
+                        if (height > DoomStepHeight || height * _settings.scale <= Doom3StepHeight) return;
+                        if (std::min(high.ceiling, low.ceiling) - high.floor < DoomPlayerHeight) return; // a window
+
+                        auto begin = std::min(position(edge.start), position(next));
+                        auto end = std::max(position(edge.start), position(next));
+                        auto otherBegin = std::numeric_limits<double>::max();
+                        auto otherEnd = std::numeric_limits<double>::lowest();
+
+                        for (std::size_t o = 0; o < other.edges.size(); ++o)
+                        {
+                            if (other.edges[o].line != edge.line) continue;
+
+                            for (const auto& p : { other.edges[o].start, other.edges[(o + 1) % other.edges.size()].start })
+                            {
+                                otherBegin = std::min(otherBegin, position(p));
+                                otherEnd = std::max(otherEnd, position(p));
+                            }
+                        }
+
+                        rises[{ edge.line, edge.side, low.floor, high.floor }].push_back({ std::max(begin, otherBegin),
+                            std::min(end, otherEnd), { static_cast<std::size_t>(&other - _open.data()) } });
+                    });
+                }
+            }
+
+            for (auto& pair : rises)
+            {
+                auto& sections = pair.second;
+
+                std::sort(sections.begin(), sections.end(),
+                    [](const Section& a, const Section& b) { return a.begin < b.begin; });
+
+                // The cuts of the partition have nothing to do with the look of the stairs
+                std::vector<Section> joined;
+
+                for (const auto& section : sections)
+                {
+                    if (!joined.empty() && section.begin <= joined.back().end + TouchEpsilon)
+                    {
+                        joined.back().end = std::max(joined.back().end, section.end);
+                        joined.back().lower.insert(section.lower.begin(), section.lower.end());
+                    }
+                    else
+                    {
+                        joined.push_back(section);
+                    }
+                }
+
+                for (const auto& section : joined)
+                {
+                    writeSteps(pair.first, section);
+                }
+            }
+        }
+
+        void writeSteps(const Rise& rise, const Section& section)
+        {
+            const auto line = _lines[rise.line]; // copy, the list grows
+
+            // The position on the map, measured along the line and from the line to the lower side
+            auto point = [&](double along, double away)
+            {
+                auto across = line.dist + away * rise.side;
+                return Point{ line.nx * across - line.ny * along, line.ny * across + line.nx * along };
+            };
+
+            if (isBlocked(point((section.begin + section.end) / 2, 0))) return;
+
+            auto numSteps = static_cast<int>(std::ceil((rise.high - rise.low) * _settings.scale / Doom3StepHeight - 0.001)) - 1;
+
+            // Don't take more than the share of these steps of the lower floor, it can be a part of the stairs itself
+            double tread = MaxTreadDepth * (numSteps + 1);
+
+            // Everything the steps could reach, searching the whole map for each of the points is slow
+            Piece reach;
+            reach.edges = { { point(section.begin, 0) }, { point(section.end, 0) },
+                { point(section.end, tread) }, { point(section.begin, tread) } };
+            Bounds reachBounds(reach);
+            std::vector<const Piece*> nearby;
+
+            for (std::size_t i = 0; i < _open.size(); ++i)
+            {
+                if (reachBounds.touches(_openBounds[i])) nearby.push_back(&_open[i]);
+            }
+
+            for (auto share : { 0.25, 0.5, 0.75 })
+            {
+                auto along = section.begin + (section.end - section.begin) * share;
+
+                for (double away = 0.5; away < tread; away += 0.5)
+                {
+                    auto position = point(along, away);
+
+                    if (std::none_of(nearby.begin(), nearby.end(), [&](const Piece* piece)
+                        { return sectorOf(*piece).floor == rise.low && contains(*piece, position); }))
+                    {
+                        tread = away;
+                        break;
+                    }
+                }
+            }
+
+            auto depth = tread / (numSteps + 1);
+            if (depth < MinWidth) return;
+
+            auto firstLine = static_cast<int>(_lines.size());
+            _lines.push_back({ -line.ny, line.nx, section.begin });
+            _lines.push_back({ -line.ny, line.nx, section.end });
+
+            for (int step = 1; step <= numSteps; ++step)
+            {
+                // The highest one is next to the upper floor
+                auto near = line.dist + rise.side * depth * (numSteps - step);
+                auto far = line.dist + rise.side * depth * (numSteps - step + 1);
+
+                auto nearLine = step == numSteps ? rise.line : static_cast<int>(_lines.size());
+                if (nearLine != rise.line) _lines.push_back({ line.nx, line.ny, near });
+
+                auto farLine = static_cast<int>(_lines.size());
+                _lines.push_back({ line.nx, line.ny, far });
+
+                // Cutting the step out of the lower floor keeps it inside of the room. Only connected parts
+                // count, there may be another room behind a thin wall.
+                std::vector<Piece> parts;
+                std::set<std::size_t> visited = section.lower;
+                std::deque<std::size_t> pending(visited.begin(), visited.end());
+
+                while (!pending.empty())
+                {
+                    auto index = pending.front();
+                    pending.pop_front();
+
+                    auto area = _open[index];
+                    cut(area, firstLine, 1);
+                    cut(area, firstLine + 1, -1);
+                    cut(area, rise.line, rise.side);
+                    cut(area, farLine, -rise.side);
+
+                    if (area.edges.size() < 3) continue;
+
+                    for (std::size_t e = 0; e < _open[index].edges.size(); ++e)
+                    {
+                        foreachOpenBehindEdge(_open[index], e, [&](const Piece& other)
+                        {
+                            auto otherIndex = static_cast<std::size_t>(&other - _open.data());
+
+                            if (sectorOf(other).floor == rise.low && visited.insert(otherIndex).second)
+                            {
+                                pending.push_back(otherIndex);
+                            }
+                        });
+                    }
+
+                    if (nearLine != rise.line) cut(area, nearLine, rise.side);
+                    if (area.edges.size() >= 3) parts.push_back(area);
+                }
+
+                std::vector<int> groups(parts.size(), 0);
+                SectorPartition::mergePieces(parts, groups);
+
+                for (const auto& part : parts)
+                {
+                    if (getWidth(part) < MinWidth) continue; // dmap would drop it
+
+                    auto top = rise.low + (rise.high - rise.low) * step / (numSteps + 1.0);
+                    _stepTops.emplace_back(part, top);
+
+                    writeBrush(part, rise.low, top,
+                        std::vector<std::string>(part.edges.size(), blockout::Wall), blockout::Hidden, blockout::Floor);
+                    ++_numSteps;
+                }
+            }
+        }
+
+        bool contains(const Piece& piece, const Point& point) const
+        {
+            return std::all_of(piece.edges.begin(), piece.edges.end(), [&](const PieceEdge& edge)
+            {
+                const auto& line = _lines[edge.line];
+                return (line.nx * point.x + line.ny * point.y - line.dist) * edge.side <= TouchEpsilon;
+            });
+        }
+
+        // Keeps the part of the piece where side * (distance to the line) >= 0
+        void cut(Piece& piece, int lineIndex, int side) const
+        {
+            if (piece.edges.size() < 3) return;
+
+            const auto& line = _lines[lineIndex];
+            std::vector<double> distances;
+
+            for (const auto& edge : piece.edges)
+            {
+                auto distance = line.nx * edge.start.x + line.ny * edge.start.y - line.dist;
+                distances.push_back(std::abs(distance) < TouchEpsilon ? 0 : distance);
+            }
+
+            if (std::none_of(distances.begin(), distances.end(), [&](double d) { return d * side > 0; }))
+            {
+                piece.edges.clear();
+            }
+            else if (std::any_of(distances.begin(), distances.end(), [&](double d) { return d * side < 0; }))
+            {
+                piece.edges = clipPolygon(piece.edges, distances, side, lineIndex);
+            }
+        }
+
+        double getWidth(const Piece& piece) const
+        {
+            double width = std::numeric_limits<double>::max();
+
+            for (const auto& edge : piece.edges)
+            {
+                const auto& line = _lines[edge.line];
+                double depth = 0;
+
+                for (const auto& other : piece.edges)
+                {
+                    depth = std::max(depth, std::abs(line.nx * other.start.x + line.ny * other.start.y - line.dist));
+                }
+
+                width = std::min(width, depth);
+            }
+
+            return width;
+        }
+
+        // True if there is a line nobody can walk through
+        bool isBlocked(const Point& point) const
+        {
+            return std::any_of(_map.lines.begin(), _map.lines.end(), [&](const LineDef& line)
+            {
+                if (!line.blocking) return false;
+
+                const auto& a = _map.vertices[line.v1];
+                const auto& b = _map.vertices[line.v2];
+                double dx = b.x - a.x, dy = b.y - a.y;
+                auto length = std::hypot(dx, dy);
+                auto along = ((point.x - a.x) * dx + (point.y - a.y) * dy) / length;
+                auto away = ((point.x - a.x) * dy - (point.y - a.y) * dx) / length;
+
+                return along >= 0 && along <= length && std::abs(away) < TouchEpsilon;
+            });
+        }
+
+        void writeGrates()
+        {
+            for (const auto& line : _map.lines)
+            {
+                if (!line.hasGrate) continue;
+
+                const auto& front = _map.sectors[line.sector[0]];
+                const auto& back = _map.sectors[line.sector[1]];
+
+                double bottom = std::max(front.floor, back.floor);
+                double top = std::min(front.ceiling, back.ceiling);
+
+                // These textures are drawn only once, they don't fill the opening
+                if (line.grateHeight > 0)
+                {
+                    auto textureTop = (line.grateOnFloor ? bottom + line.grateHeight : top) + line.grateOffset;
+                    top = std::min(top, textureTop);
+                    bottom = std::max(bottom, textureTop - line.grateHeight);
+                }
+
+                if (top - bottom < MinWidth) continue;
+
+                const auto& a = _map.vertices[line.v1];
+                const auto& b = _map.vertices[line.v2];
+                double dx = b.x - a.x, dy = b.y - a.y;
+                auto length = std::hypot(dx, dy);
+                dx /= length;
+                dy /= length;
+
+                auto first = static_cast<int>(_lines.size());
+                auto across = dy * a.x - dx * a.y;
+                auto along = dx * a.x + dy * a.y;
+
+                _lines.push_back({ dy, -dx, across - GrateThickness / 2 });
+                _lines.push_back({ dy, -dx, across + GrateThickness / 2 });
+                _lines.push_back({ dx, dy, along });
+                _lines.push_back({ dx, dy, along + length });
+
+                // Only the planes matter for the brush
+                Piece box;
+                box.edges = { { {}, first, -1 }, { {}, first + 2, -1 }, { {}, first + 1, 1 }, { {}, first + 3, 1 } };
+
+                // One material on all sides, an opaque one would make dmap treat the brush as a wall
+                std::string material = line.blocking ? blockout::Grate : blockout::PassableGrate;
+                writeBrush(box, bottom, top, std::vector<std::string>(4, material), material, material);
+                ++_numGrates;
+            }
+        }
+
         void writeFace(double nx, double ny, double nz, double dist, const std::string& material)
         {
             // All projections start at the world origin, so the grid lines run on across brushes.
@@ -593,7 +947,7 @@ namespace
         }
 
         // The player is 32 units wide and stands on the highest floor below
-        double getFloorHeight(const Point& point) const
+        double getFloorHeight(const Point& point)
         {
             auto reach = 16 / _settings.scale;
             double height = std::numeric_limits<double>::lowest();
@@ -610,7 +964,25 @@ namespace
                 }
             }
 
-            return height == std::numeric_limits<double>::lowest() ? sectorOf(_open.front()).floor : height;
+            if (height == std::numeric_limits<double>::lowest()) height = sectorOf(_open.front()).floor;
+
+            // The start can be right in front of a higher floor. The player would be stuck in the added steps
+            // and dmap would report a leak, because nothing is left in the rooms to start from.
+            Piece player;
+            auto line = static_cast<int>(_lines.size());
+            _lines.push_back({ 1, 0, point.x + reach });
+            _lines.push_back({ 0, 1, point.y + reach });
+            _lines.push_back({ 1, 0, point.x - reach });
+            _lines.push_back({ 0, 1, point.y - reach });
+            player.edges = { { { point.x + reach, point.y - reach }, line, 1 }, { { point.x + reach, point.y + reach }, line + 1, 1 },
+                { { point.x - reach, point.y + reach }, line + 2, -1 }, { { point.x - reach, point.y - reach }, line + 3, -1 } };
+
+            for (const auto& step : _stepTops)
+            {
+                if (step.second > height && touches(player, step.first)) height = step.second;
+            }
+
+            return height;
         }
     };
 }

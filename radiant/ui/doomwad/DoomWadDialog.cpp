@@ -38,6 +38,12 @@ DoomWadDialog::DoomWadDialog(const std::string& wadPath, const std::vector<std::
     _openDoors = addCheckbox(_("Open closed doorways"));
     setElementValue(_openDoors, defaults.openDoors ? "1" : "0");
 
+    _steps = addCheckbox(_("Add steps where Doom's are too high"));
+    setElementValue(_steps, defaults.addSteps ? "1" : "0");
+
+    _grates = addCheckbox(_("Add see-through walls (grates, bars)"));
+    setElementValue(_grates, defaults.addGrates ? "1" : "0");
+
     _playerStart = addCheckbox(_("Add a player start"));
     setElementValue(_playerStart, defaults.addPlayerStart ? "1" : "0");
 
@@ -53,6 +59,8 @@ map::wad::ConversionSettings DoomWadDialog::getSettings()
     settings.mapName = getElementValue(_map);
     settings.scale = string::convert<double>(getElementValue(_scale), settings.scale);
     settings.openDoors = getElementValue(_openDoors) == "1";
+    settings.addSteps = getElementValue(_steps) == "1";
+    settings.addGrates = getElementValue(_grates) == "1";
     settings.addPlayerStart = getElementValue(_playerStart) == "1";
     settings.addPreviewLight = getElementValue(_previewLight) == "1";
 

@@ -25,7 +25,7 @@ namespace
 class WadBuilder
 {
 private:
-    std::string _vertices, _lines, _sides, _sectors, _things;
+    std::string _vertices, _lines, _sides, _sectors, _things, _textures;
     int _numVertices = 0, _numSides = 0, _numSectors = 0;
 
     static void add16(std::string& data, int value)
@@ -61,14 +61,29 @@ public:
         return _numSectors++;
     }
 
+    // Defines a wall texture without any patches
+    void texture(const std::string& name, int width, int height)
+    {
+        _textures.clear();
+        add32(_textures, 1);
+        add32(_textures, 8);
+        addName(_textures, name);
+        add32(_textures, 0);
+        add16(_textures, width);
+        add16(_textures, height);
+        add32(_textures, 0);
+        add16(_textures, 0);
+    }
+
     // Line with the given sectors on its right and left hand side, -1 = none
-    void line(int x1, int y1, int x2, int y2, int right, int left = -1, int special = 0)
+    void line(int x1, int y1, int x2, int y2, int right, int left = -1, int special = 0,
+        const std::string& middle = "-", bool blocking = false)
     {
         for (auto value : { x1, y1, x2, y2 }) add16(_vertices, value);
 
         add16(_lines, _numVertices);
         add16(_lines, _numVertices + 1);
-        add16(_lines, left >= 0 ? 4 : 1);
+        add16(_lines, left >= 0 ? (blocking ? 5 : 4) : 1);
         add16(_lines, special);
         add16(_lines, 0);
         _numVertices += 2;
@@ -84,7 +99,9 @@ public:
             add16(_lines, _numSides++);
             add16(_sides, 0);
             add16(_sides, 0);
-            for (int i = 0; i < 3; ++i) addName(_sides, "-");
+            addName(_sides, "-");
+            addName(_sides, "-");
+            addName(_sides, middle);
             add16(_sides, sector);
         }
     }
@@ -99,7 +116,8 @@ public:
         std::vector<std::pair<std::string, std::string>> lumps
         {
             { mapName, "" }, { "THINGS", _things }, { "LINEDEFS", _lines }, { "SIDEDEFS", _sides },
-            { "VERTEXES", _vertices }, { "SECTORS", _sectors }
+            { "VERTEXES", _vertices }, { "SECTORS", _sectors },
+            { "TEXTURE1", _textures }
         };
 
         std::string body, directory;
@@ -231,6 +249,7 @@ TEST_F(DoomWadConverterTest, ConvertedMapLoads)
 
     EXPECT_EQ(result.numOpenedDoors, 1);
     EXPECT_GT(result.numBrushes, 0);
+    EXPECT_EQ(result.numSteps, 3) << "The upper step is in the doorway, the lower one also in the room";
 
     GlobalCommandSystem().executeCommand("OpenMap", mapPath);
 
@@ -250,6 +269,14 @@ TEST_F(DoomWadConverterTest, ConvertedMapLoads)
     EXPECT_EQ(countBrushesAt({ 396, 192, 185 }), 0);
     EXPECT_EQ(countBrushesAt({ 396, 192, 187 }), 1);
     EXPECT_EQ(countBrushesAt({ 396, 100, 50 }), 1) << "The wall next to the door is missing";
+
+    // The player of Doom 3 can't walk up 36 units at once. The steps begin in front of the door.
+    EXPECT_EQ(countBrushesAt({ 400, 192, 23 }), 1) << "The upper step is missing";
+    EXPECT_EQ(countBrushesAt({ 400, 192, 25 }), 0);
+    EXPECT_EQ(countBrushesAt({ 380, 192, 11 }), 1) << "The lower step is missing";
+    EXPECT_EQ(countBrushesAt({ 380, 192, 13 }), 0);
+    EXPECT_EQ(countBrushesAt({ 380, 100, 1 }), 0) << "Only the door leads to the other room";
+    EXPECT_EQ(countBrushesAt({ 360, 192, 1 }), 0);
 
     for (const auto& outside : { Vector3(-1, 150, 50), Vector3(793, 150, 50), Vector3(150, -1, 50), Vector3(150, 385, 50) })
     {
@@ -275,6 +302,73 @@ TEST_F(DoomWadConverterTest, ConvertedMapLoads)
     fs::remove_all(modPath / "textures/blockout");
     fs::remove(mapPath);
     fs::remove(settings.wadPath);
+}
+
+TEST_F(DoomWadConverterTest, PlayerStartsOnTopOfSteps)
+{
+    auto wad = createTwoRooms();
+    wad.playerStart(248, 128, 0); // the last one counts
+
+    map::wad::ConversionSettings settings;
+    settings.wadPath = writeWad(_context.getTemporaryDataPath(), wad.build("E1M1"));
+    settings.mapName = "E1M1";
+
+    EXPECT_NE(GlobalDoomWadConverter().convert(settings).mapText.find("\"origin\" \"372 192 13\""), std::string::npos)
+        << "The player is stuck in the lower step";
+
+    settings.addSteps = false;
+    auto result = GlobalDoomWadConverter().convert(settings);
+    EXPECT_EQ(result.numSteps, 0);
+    EXPECT_NE(result.mapText.find("\"origin\" \"372 192 1\""), std::string::npos);
+
+    fs::remove(settings.wadPath);
+}
+
+TEST_F(DoomWadConverterTest, SeeThroughWalls)
+{
+    for (bool blocking : { true, false })
+    {
+        // One room of 128 units height, divided by a texture that is 64 units high
+        WadBuilder wad;
+        wad.texture("MIDGRATE", 64, 64);
+        auto left = wad.sector(0, 128);
+        auto right = wad.sector(0, 128);
+
+        wad.line(0, 0, 0, 256, left);
+        wad.line(0, 256, 128, 256, left);
+        wad.line(128, 256, 128, 0, left, right, 0, "MIDGRATE", blocking);
+        wad.line(128, 0, 0, 0, left);
+        wad.line(128, 256, 256, 256, right);
+        wad.line(256, 256, 256, 0, right);
+        wad.line(256, 0, 128, 0, right);
+        wad.playerStart(64, 128, 90);
+
+        map::wad::ConversionSettings settings;
+        settings.wadPath = writeWad(_context.getTemporaryDataPath(), wad.build("E1M1"));
+        settings.mapName = "E1M1";
+
+        std::string mapPath = _context.getTemporaryDataPath() + "doomwad_grate_test.map";
+        EXPECT_EQ(GlobalDoomWadConverter().convertToFile(settings, mapPath).numGrates, 1);
+
+        GlobalCommandSystem().executeCommand("OpenMap", mapPath);
+
+        // The texture hangs down from the ceiling
+        EXPECT_EQ(countBrushesAt({ 192, 100, 97 }), 1);
+        EXPECT_EQ(countBrushesAt({ 192, 100, 191 }), 1);
+        EXPECT_EQ(countBrushesAt({ 192, 100, 95 }), 0);
+        EXPECT_EQ(countBrushesAt({ 188, 100, 120 }), 0);
+        EXPECT_EQ(getMaterialAt({ 190.5, 100, 120 }, { -1, 0, 0 }),
+            blocking ? "textures/blockout/grate" : "textures/blockout/grate_passable");
+
+        settings.addGrates = false;
+        EXPECT_EQ(GlobalDoomWadConverter().convert(settings).numGrates, 0);
+
+        auto modPath = fs::path(GlobalGameManager().getMapPath()).parent_path().parent_path();
+        fs::remove(modPath / "materials/blockout.mtr");
+        fs::remove_all(modPath / "textures/blockout");
+        fs::remove(mapPath);
+        fs::remove(settings.wadPath);
+    }
 }
 
 TEST_F(DoomWadConverterTest, OptionsAreRespected)

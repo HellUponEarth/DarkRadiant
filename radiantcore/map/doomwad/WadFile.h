@@ -3,6 +3,7 @@
 // Code Modification - Doom WAD Import: this whole file is new.
 // Reads the map lumps of the 1993 Doom data format. Only the layout of a map is read (lines, sectors and
 // the player's start): converted maps are a base for a remake, so textures, sounds and things stay out.
+// Of the textures only the height is read, it tells how high grates and bars are.
 
 #include <cstdint>
 #include <map>
@@ -36,6 +37,13 @@ struct LineDef
     int special = 0;
     int tag = 0;
     int sector[2] = { -1, -1 }; // sectors in front (right of v1->v2) and behind the line, -1 = solid
+    bool blocking = false;      // nobody can walk through, also if there are sectors on both sides
+
+    // A see-through wall between the two sectors, like a grate or bars
+    bool hasGrate = false;
+    int grateHeight = 0;        // 0 = unknown, the texture is not in this WAD
+    int grateOffset = 0;        // moves it up
+    bool grateOnFloor = false;  // starts at the floor instead of the ceiling
 };
 
 struct Sector
@@ -86,6 +94,7 @@ public:
 private:
     LumpReader openLump(std::size_t index) const;
     bool isMapLump(std::size_t index) const;
+    std::map<std::string, int> loadTextureHeights() const;
 };
 
 } // namespace

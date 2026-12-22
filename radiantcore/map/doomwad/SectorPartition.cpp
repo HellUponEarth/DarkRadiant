@@ -62,38 +62,37 @@ namespace
 
         return std::abs(area) < 1e-12 ? origin : Point{ sum.x / area, sum.y / area };
     }
+}
 
-    // The part of a convex polygon where side * (distance to the line) >= 0
-    std::vector<PieceEdge> clip(const std::vector<PieceEdge>& polygon, const std::vector<double>& distances, int side, int line)
+std::vector<PieceEdge> clipPolygon(const std::vector<PieceEdge>& polygon, const std::vector<double>& distances, int side, int line)
+{
+    std::vector<PieceEdge> result;
+
+    for (std::size_t i = 0; i < polygon.size(); ++i)
     {
-        std::vector<PieceEdge> result;
+        auto next = (i + 1) % polygon.size();
+        auto da = distances[i] * side;
+        auto db = distances[next] * side;
+        const auto& edge = polygon[i];
 
-        for (std::size_t i = 0; i < polygon.size(); ++i)
+        // The outward normal of the new edge points to the other side
+        if (da >= 0)
         {
-            auto next = (i + 1) % polygon.size();
-            auto da = distances[i] * side;
-            auto db = distances[next] * side;
-            const auto& edge = polygon[i];
-
-            // The outward normal of the new edge points to the other side
-            if (da >= 0)
-            {
-                // An edge that starts on the line and leaves is replaced by the new edge
-                result.push_back(da == 0 && db < 0 ? PieceEdge{ edge.start, line, -side } : edge);
-            }
-
-            if (da > 0 && db < 0)
-            {
-                result.push_back({ intersect(edge.start, polygon[next].start, distances[i], distances[next]), line, -side });
-            }
-            else if (da < 0 && db > 0)
-            {
-                result.push_back({ intersect(edge.start, polygon[next].start, distances[i], distances[next]), edge.line, edge.side });
-            }
+            // An edge that starts on the line and leaves is replaced by the new edge
+            result.push_back(da == 0 && db < 0 ? PieceEdge{ edge.start, line, -side } : edge);
         }
 
-        return result;
+        if (da > 0 && db < 0)
+        {
+            result.push_back({ intersect(edge.start, polygon[next].start, distances[i], distances[next]), line, -side });
+        }
+        else if (da < 0 && db > 0)
+        {
+            result.push_back({ intersect(edge.start, polygon[next].start, distances[i], distances[next]), edge.line, edge.side });
+        }
     }
+
+    return result;
 }
 
 SectorPartition::SectorPartition(const MapData& map) :
@@ -265,8 +264,8 @@ void SectorPartition::split(const std::vector<PieceEdge>& polygon, std::vector<S
 
     if (hasFront && hasBack)
     {
-        split(clip(polygon, distances, 1, line), front);
-        split(clip(polygon, distances, -1, line), back);
+        split(clipPolygon(polygon, distances, 1, line), front);
+        split(clipPolygon(polygon, distances, -1, line), back);
     }
     else
     {

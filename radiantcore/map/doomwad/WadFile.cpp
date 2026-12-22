@@ -135,6 +135,33 @@ std::vector<std::string> WadFile::getMapNames() const
     return names;
 }
 
+std::map<std::string, int> WadFile::loadTextureHeights() const
+{
+    std::map<std::string, int> heights;
+
+    for (std::size_t i = 0; i < _lumps.size(); ++i)
+    {
+        if (_lumps[i].name != "TEXTURE1" && _lumps[i].name != "TEXTURE2") continue;
+
+        auto lump = openLump(i);
+        if (lump.size() < 4) continue;
+
+        std::size_t count = lump.u32(0);
+
+        for (std::size_t t = 0; t < count && 4 + t * 4 + 4 <= lump.size(); ++t)
+        {
+            std::size_t offset = lump.u32(4 + t * 4);
+
+            // Not essential, so don't give up on the map if there's something wrong with a texture
+            if (offset > lump.size() || lump.size() - offset < 16) continue;
+
+            heights[lump.name(offset)] = lump.s16(offset + 14);
+        }
+    }
+
+    return heights;
+}
+
 MapData WadFile::loadMap(const std::string& name) const
 {
     // The last map of that name wins, like in Doom
@@ -209,13 +236,25 @@ MapData WadFile::loadMap(const std::string& name) const
         map.sectors.push_back(sector);
     }
 
-    std::vector<int> sideSectors;
+    struct Side
+    {
+        int sector;
+        int offset;
+        std::string middle; // empty = no texture
+    };
+
+    std::vector<Side> sideDefs;
     auto sides = openLump(parts["SIDEDEFS"]);
     for (std::size_t pos = 0; pos + 30 <= sides.size(); pos += 30)
     {
         auto sector = sides.u16(pos + 28);
-        sideSectors.push_back(static_cast<std::size_t>(sector) < map.sectors.size() ? sector : -1);
+        auto middle = sides.name(pos + 20);
+
+        sideDefs.push_back({ static_cast<std::size_t>(sector) < map.sectors.size() ? sector : -1,
+            sides.s16(pos + 2), middle == "-" ? std::string() : middle });
     }
+
+    auto textureHeights = loadTextureHeights();
 
     auto lines = openLump(parts["LINEDEFS"]);
     for (std::size_t pos = 0; pos + 14 <= lines.size(); pos += 14)
@@ -223,13 +262,34 @@ MapData WadFile::loadMap(const std::string& name) const
         LineDef line;
         line.v1 = lines.u16(pos);
         line.v2 = lines.u16(pos + 2);
+        constexpr int FlagBlocking = 1, FlagLowerUnpegged = 16;
+        auto flags = lines.u16(pos + 4);
+        line.blocking = (flags & FlagBlocking) != 0;
+        line.grateOnFloor = (flags & FlagLowerUnpegged) != 0;
         line.special = lines.s16(pos + 6);
         line.tag = lines.s16(pos + 8);
 
         for (std::size_t s = 0; s < 2; ++s)
         {
             std::size_t side = lines.u16(pos + 10 + s * 2);
-            line.sector[s] = side < sideSectors.size() ? sideSectors[side] : -1;
+            if (side >= sideDefs.size()) continue;
+
+            line.sector[s] = sideDefs[side].sector;
+
+            // Both sides have their own texture, usually the same one
+            if (!line.hasGrate && !sideDefs[side].middle.empty())
+            {
+                line.hasGrate = true;
+                line.grateOffset = sideDefs[side].offset;
+
+                auto height = textureHeights.find(sideDefs[side].middle);
+                line.grateHeight = height != textureHeights.end() ? std::max(0, height->second) : 0;
+            }
+        }
+
+        if (line.sector[0] < 0 || line.sector[1] < 0)
+        {
+            line.hasGrate = false; // the texture of a regular wall
         }
 
         if (static_cast<std::size_t>(line.v1) >= map.vertices.size() ||

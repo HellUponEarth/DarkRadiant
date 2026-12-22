@@ -63,6 +63,28 @@ textures/blockout/sky
 	}
 }
 
+// See-through walls. The ones that can be walked through in Doom are not solid.
+textures/blockout/grate
+{
+	qer_editorimage	textures/blockout/grate.tga
+	{
+		blend		diffusemap
+		map			textures/blockout/grate.tga
+		alphaTest	0.5
+	}
+}
+
+textures/blockout/grate_passable
+{
+	qer_editorimage	textures/blockout/grate.tga
+	nonsolid
+	{
+		blend		diffusemap
+		map			textures/blockout/grate.tga
+		alphaTest	0.5
+	}
+}
+
 // Even light without shadows, to look at a map that has no lights yet
 lights/blockout_preview
 {
@@ -80,6 +102,7 @@ lights/blockout_preview
     struct Colour
     {
         int r, g, b;
+        int a = 255;
     };
 
     void writeFile(const std::string& path, const std::string& data)
@@ -94,14 +117,15 @@ lights/blockout_preview
         }
     }
 
-    // Square 24 bit TGA image
+    // Square 32 bit TGA image
     std::string createImage(int size, const std::function<Colour(int, int)>& getPixel)
     {
         std::string data(18, '\0');
         data[2] = 2; // uncompressed RGB
         data[12] = data[14] = static_cast<char>(size & 0xff);
         data[13] = data[15] = static_cast<char>(size >> 8);
-        data[16] = 24;
+        data[16] = 32;
+        data[17] = 8; // bits of the alpha channel
 
         for (int y = 0; y < size; ++y)
         {
@@ -111,10 +135,21 @@ lights/blockout_preview
                 data += static_cast<char>(colour.b);
                 data += static_cast<char>(colour.g);
                 data += static_cast<char>(colour.r);
+                data += static_cast<char>(colour.a);
             }
         }
 
         return data;
+    }
+
+    std::string createGrate()
+    {
+        // Bars with a width of 4 units and a distance of 16 units
+        return createImage(256, [](int x, int y)
+        {
+            auto isBar = (x + 4) % 32 < 8 || (y + 4) % 128 < 8;
+            return isBar ? Colour{ 150, 130, 100, 255 } : Colour{ 150, 130, 100, 0 };
+        });
     }
 
     std::string createGrid(const Colour& base)
@@ -202,7 +237,8 @@ public:
         installMaterials();
 
         rMessage() << "Converted " << settings.mapName << " to " << mapPath << ": " << result.numBrushes
-            << " brushes, " << result.numOpenedDoors << " doors opened" << std::endl;
+            << " brushes, " << result.numOpenedDoors << " doors opened, " << result.numSteps << " steps and "
+            << result.numGrates << " grates added" << std::endl;
 
         return result;
     }
@@ -254,6 +290,7 @@ private:
         install("textures/blockout/floor.tga", []() { return createGrid({ 92, 104, 92 }); });
         install("textures/blockout/ceiling.tga", []() { return createGrid({ 96, 96, 112 }); });
         install("textures/blockout/sky.tga", []() { return createGrid({ 70, 110, 160 }); });
+        install("textures/blockout/grate.tga", []() { return createGrate(); });
         install("textures/blockout/white.tga", []()
         {
             return createImage(16, [](int, int) { return Colour{ 255, 255, 255 }; });
