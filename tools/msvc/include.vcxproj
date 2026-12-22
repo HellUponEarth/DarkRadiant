@@ -97,6 +97,7 @@
     </Midl>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\include\idoomwad.h" />
     <ClInclude Include="..\..\include\Bounded.h" />
     <ClInclude Include="..\..\include\editable.h" />
     <ClInclude Include="..\..\include\GLProgramAttributes.h" />

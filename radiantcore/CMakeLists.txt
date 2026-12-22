@@ -116,6 +116,10 @@ add_library(radiantcore MODULE
             map/MapResource.cpp
             map/MapResourceLoader.cpp
             map/MapResourceManager.cpp
+            map/doomwad/DoomWadConverter.cpp
+            map/doomwad/GeometryConverter.cpp
+            map/doomwad/SectorPartition.cpp
+            map/doomwad/WadFile.cpp
             map/mru/MRU.cpp
             map/namespace/ComplexName.cpp
             map/namespace/Namespace.cpp

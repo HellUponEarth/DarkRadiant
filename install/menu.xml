@@ -20,6 +20,7 @@
 		<menuItem name="createCM" caption="Export selected as Collision Model..." command="ExportCollisionModelDialog" />
 		<menuItem name="saveRegion" caption="Export &amp;Region..." command="SaveRegion" />
 		<menuSeparator />
+		<menuItem name="convertDoomWad" caption="Convert Doom WAD Map..." command="ConvertDoomWadMapDialog" />
 		<menuItem name="ConvertModel" caption="Import/Convert Model..." command="ConvertModelDialog" />
 		<menuSeparator />
 		<menuItem name="reloadDecls" caption="Reload Declarations" command="ReloadDecls" icon="decl.png" />

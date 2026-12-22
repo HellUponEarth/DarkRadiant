@@ -1,6 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="src\map\doomwad">
+      <UniqueIdentifier>{abdabdf8-06dc-468e-954f-2fe634dd3c69}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
@@ -217,6 +220,18 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\radiantcore\map\doomwad\DoomWadConverter.cpp">
+      <Filter>src\map\doomwad</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\radiantcore\map\doomwad\GeometryConverter.cpp">
+      <Filter>src\map\doomwad</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\radiantcore\map\doomwad\SectorPartition.cpp">
+      <Filter>src\map\doomwad</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\radiantcore\map\doomwad\WadFile.cpp">
+      <Filter>src\map\doomwad</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\radiantcore\modulesystem\ModuleLoader.cpp">
       <Filter>src\modulesystem</Filter>
     </ClCompile>
@@ -1113,6 +1128,15 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\radiantcore\map\doomwad\GeometryConverter.h">
+      <Filter>src\map\doomwad</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\radiantcore\map\doomwad\SectorPartition.h">
+      <Filter>src\map\doomwad</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\radiantcore\map\doomwad\WadFile.h">
+      <Filter>src\map\doomwad</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\radiantcore\modulesystem\ModuleLoader.h">
       <Filter>src\modulesystem</Filter>
     </ClInclude>

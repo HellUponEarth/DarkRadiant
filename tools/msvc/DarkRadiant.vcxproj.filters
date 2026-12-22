@@ -1,6 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="src\ui\doomwad">
+      <UniqueIdentifier>{a89e5553-63bd-4990-98c4-76c1793234b8}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>cpp;c;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
@@ -211,6 +214,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\radiant\ui\doomwad\DoomWadDialog.cpp">
+      <Filter>src\ui\doomwad</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\radiant\main.cpp">
       <Filter>src</Filter>
     </ClCompile>
@@ -771,6 +777,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\radiant\ui\doomwad\DoomWadDialog.h">
+      <Filter>src\ui\doomwad</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\radiant\camera\CameraSettings.h">
       <Filter>src\camera</Filter>
     </ClInclude>
