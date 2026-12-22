@@ -84,6 +84,7 @@
     <ClInclude Include="..\..\..\test\testutil\ThreadUtils.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\..\test\DoomWadConverter.cpp" />
     <ClCompile Include="..\..\..\test\Basic.cpp" />
     <ClCompile Include="..\..\..\test\Brush.cpp" />
     <ClCompile Include="..\..\..\test\Camera.cpp" />

@@ -15,6 +15,7 @@ add_executable(drtest
                DefBlockSyntaxParser.cpp
                DefTokenisers.cpp
                Entity.cpp
+               DoomWadConverter.cpp
                EntityClass.cpp
                Favourites.cpp
                FileTypes.cpp

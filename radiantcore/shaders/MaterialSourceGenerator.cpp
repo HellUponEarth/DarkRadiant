@@ -684,6 +684,13 @@ std::ostream& operator<<(std::ostream& stream, ShaderTemplate& shaderTemplate)
             << shaderTemplate.getAmbientRimColourExpression(2)->getExpressionString() << "\n";
     }
 
+    // Code Modification - Dhewm3 Materials
+    for (const auto& statement : shaderTemplate.getEngineStatements())
+    {
+        stream << "\t" << statement << "\n";
+    }
+    // End of Code Modification - Dhewm3 Materials
+
     for (const auto& layer : shaderTemplate.getLayers())
     {
         stream << *layer;

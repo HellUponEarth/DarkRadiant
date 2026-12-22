@@ -87,3 +87,24 @@ textures/exporttest/renderBumpFlat2
 {
     renderBumpflat models/hipoly 
 }
+textures/exporttest/dhewm3Keywords
+{
+    noshadows
+    virtualTexture some/page
+    noMeshDecal
+    pbrMap textures/exporttest/orm
+    pbrParms 0.5 -1
+    postProcessOverlay textures/liquid
+    blendLayer textures/first 2.5
+    BLENDLAYER textures/second
+    blendContrast 4
+    subsurface
+    subsurfaceParms 0.7 1.5
+    subsurfaceMap textures/exporttest/sss
+    sway 1 2 3
+    displacementMap heightmap(textures/exporttest/height, 4)
+    displacementParms 2 0.5
+    silPOM
+    silPOMParms 3
+    diffusemap textures/exporttest/diffuse
+}

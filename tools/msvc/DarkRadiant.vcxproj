@@ -186,6 +186,7 @@
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\radiant\ui\doomwad\DoomWadDialog.cpp" />
     <ClCompile Include="..\..\radiant\camera\CameraWndManager.cpp" />
     <ClCompile Include="..\..\radiant\camera\tools\DecalShooterTool.cpp" />
     <ClCompile Include="..\..\radiant\camera\tools\FaceIntersectionFinder.cpp" />
@@ -383,6 +384,7 @@
     <ClCompile Include="..\..\radiant\xyview\tools\PolygonTool.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\radiant\ui\doomwad\DoomWadDialog.h" />
     <ClInclude Include="..\..\radiant\ApplicationContext.h" />
     <ClInclude Include="..\..\radiant\camera\CameraWndManager.h" />
     <ClInclude Include="..\..\radiant\camera\FloorHeightWalker.h" />

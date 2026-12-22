@@ -28,13 +28,15 @@ TEST_F(GameTest, GetCurrentGameConfig)
 TEST_F(GameTest, GetGameList)
 {
     auto games = GlobalGameManager().getSortedGameList();
-    ASSERT_TRUE(games.size() > 2);
+    ASSERT_TRUE(games.size() > 3);
 
     // The games are sorted by the "index" value in the .game XML file, placing TDM at the top,
     // followed by Doom 3 and its demo.
+    // Code Modification - Dhewm3 Link: our engine comes right before the original game
     EXPECT_EQ(games[0]->getName(), "The Dark Mod 2.0 (Standalone)");
-    EXPECT_EQ(games[1]->getName(), "Doom 3");
-    EXPECT_EQ(games[2]->getName(), "Doom 3 Demo");
+    EXPECT_EQ(games[1]->getName(), "Doom 3 (dhewm3)");
+    EXPECT_EQ(games[2]->getName(), "Doom 3");
+    EXPECT_EQ(games[3]->getName(), "Doom 3 Demo");
 }
 
 TEST_F(GameTest, GetGameKeyValues)
@@ -68,6 +70,16 @@ TEST_F(GameTest, GetOptionalFeatures)
     // Only Dark Mod should have the "hot_reload" feature
     EXPECT_TRUE((*tdm)->hasFeature("hot_reload"));
     EXPECT_FALSE((*q3)->hasFeature("hot_reload"));
+
+    // Code Modification - Dhewm3 Link: neither the original game nor The Dark Mod understand this
+    auto dhewm3 = std::find_if(games.begin(), games.end(), [](game::IGamePtr g) {
+        return g->getName() == "Doom 3 (dhewm3)";
+    });
+    ASSERT_TRUE(dhewm3 != games.end());
+    EXPECT_TRUE((*dhewm3)->hasFeature("dhewm3_link"));
+    EXPECT_FALSE((*dhewm3)->hasFeature("hot_reload"));
+    EXPECT_FALSE((*tdm)->hasFeature("dhewm3_link"));
+    // End of Code Modification - Dhewm3 Link
 }
 
 }

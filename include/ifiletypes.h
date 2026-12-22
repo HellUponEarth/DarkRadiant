@@ -88,6 +88,8 @@ const char* const TYPE_PREFAB = "prefab";
 const char* const TYPE_REGION = "region";
 const char* const TYPE_MODEL_EXPORT = "modelexport";
 const char* const TYPE_PAK = "pak";
+// Code Modification - Doom WAD Import
+const char* const TYPE_DOOM_WAD = "doomwad";
 
 }
 

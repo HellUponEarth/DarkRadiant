@@ -19,6 +19,10 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\radiantcore\map\doomwad\DoomWadConverter.cpp" />
+    <ClCompile Include="..\..\radiantcore\map\doomwad\GeometryConverter.cpp" />
+    <ClCompile Include="..\..\radiantcore\map\doomwad\SectorPartition.cpp" />
+    <ClCompile Include="..\..\radiantcore\map\doomwad\WadFile.cpp" />
     <ClCompile Include="..\..\radiantcore\brush\Brush.cpp" />
     <ClCompile Include="..\..\radiantcore\brush\BrushModule.cpp" />
     <ClCompile Include="..\..\radiantcore\brush\BrushNode.cpp" />
@@ -715,6 +719,9 @@
     <ClCompile Include="..\..\radiantcore\xmlregistry\XMLRegistry.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\radiantcore\map\doomwad\GeometryConverter.h" />
+    <ClInclude Include="..\..\radiantcore\map\doomwad\SectorPartition.h" />
+    <ClInclude Include="..\..\radiantcore\map\doomwad\WadFile.h" />
     <ClInclude Include="..\..\radiantcore\brush\Brush.h" />
     <ClInclude Include="..\..\radiantcore\brush\BrushClipPlane.h" />
     <ClInclude Include="..\..\radiantcore\brush\BrushModule.h" />

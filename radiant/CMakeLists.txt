@@ -159,6 +159,7 @@ add_executable(darkradiant
                ui/prefdialog/PreferenceItem.cpp
                ui/prefdialog/PrefPage.cpp
                ui/scatter/ScatterDialog.cpp
+               ui/doomwad/DoomWadDialog.cpp
                ui/terrain/TerrainGeneratorDialog.cpp
                ui/script/ScriptMenu.cpp
                ui/script/ScriptWindow.cpp

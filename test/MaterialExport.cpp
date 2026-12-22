@@ -1512,4 +1512,40 @@ TEST_F(MaterialExportTest_TdmMissionSetup, GetWriteableOutputPath)
     EXPECT_EQ(path, getTestMissionPath()) << "Output folder should point at the current FM folder";
 }
 
+// Code Modification - Dhewm3 Materials: the settings of our engine have to survive changes made in DarkRadiant
+TEST_F(MaterialExportTest, Dhewm3Keywords)
+{
+    auto material = GlobalMaterialManager().getMaterial("textures/exporttest/dhewm3Keywords");
+
+    material->setDescription("changed"); // the source is generated anew
+
+    for (const auto* statement : {
+        "virtualTexture some/page\n",
+        "noMeshDecal\n",
+        "pbrMap textures/exporttest/orm\n",
+        "pbrParms 0.5 -1\n",
+        "postProcessOverlay textures/liquid\n",
+        "blendLayer textures/first 2.5\n",
+        "blendLayer textures/second\n",
+        "blendContrast 4\n",
+        "subsurface\n",
+        "subsurfaceParms 0.7 1.5\n",
+        "subsurfaceMap textures/exporttest/sss\n",
+        "sway 1 2 3\n",
+        "displacementMap heightmap(textures/exporttest/height, 4)\n",
+        "displacementParms 2 0.5\n",
+        "silPOM\n",
+        "silPOMParms 3\n",
+    })
+    {
+        expectDefinitionContains(material, std::string("\t") + statement);
+    }
+
+    // The regular keywords around them have to be intact
+    expectDefinitionContains(material, "\tdiffusemap textures/exporttest/diffuse\n");
+    EXPECT_TRUE(material->getMaterialFlags() & Material::FLAG_NOSHADOWS);
+    EXPECT_EQ(material->getNumLayers(), 1);
+}
+// End of Code Modification - Dhewm3 Materials
+
 }

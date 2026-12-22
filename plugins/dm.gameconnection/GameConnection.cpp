@@ -13,6 +13,7 @@
 #include "ui/iuserinterface.h"
 #include "ui/imenumanager.h"
 #include "ui/imainframe.h"
+#include "ipreferencesystem.h" // Code Modification - Dhewm3 Link
 
 #include "scene/Traverse.h"
 #include "wxutil/Bitmap.h"
@@ -24,6 +25,15 @@
 #include <wx/toolbar.h>
 #include <wx/artprov.h>
 #include <wx/process.h>
+// Code Modification - Dhewm3 Link
+#include <wx/filedlg.h>
+#include <wx/frame.h>
+#include <memory>
+#include <vector>
+#include "os/fs.h"
+#include "os/path.h"
+#include "string/case_conv.h"
+// End of Code Modification - Dhewm3 Link
 
 #include "GameConnectionControl.h"
 #include "messages/MapFileOperation.h"
@@ -173,6 +183,14 @@ GameConnection::~GameConnection()
 
 void GameConnection::restartGame(bool dmap)
 {
+    // Code Modification - Dhewm3 Link
+    if (_isDhewm3)
+    {
+        playInDhewm3(dmap, false);
+        return;
+    }
+    // End of Code Modification - Dhewm3 Link
+
     enum Steps {
         STEP_START,
         STEP_ATTACH,
@@ -408,6 +426,287 @@ void GameConnection::restartGame(bool dmap)
     setThinkLoop(true);
 }
 
+// Code Modification - Dhewm3 Link: This is not a part of restartGame, because dhewm3 has no missions to install, keeps
+// maps in subfolders, and its executable can be anywhere.
+namespace
+{
+    constexpr const char* const RKEY_DHEWM3_EXECUTABLE = "user/ui/gameConnection/dhewm3Executable";
+
+#ifdef _WIN32
+    constexpr const char* const DHEWM3_EXE_NAME = "dhewm3.exe";
+#else
+    constexpr const char* const DHEWM3_EXE_NAME = "dhewm3";
+#endif
+
+    // Returns an empty string if the user cancelled the selection
+    std::string getDhewm3Executable()
+    {
+        auto isFile = [](const std::string& path)
+        {
+            std::error_code error;
+            return !path.empty() && fs::is_regular_file(fs::path(path), error);
+        };
+
+        auto path = registry::getValue<std::string>(RKEY_DHEWM3_EXECUTABLE);
+        if (isFile(path)) return path;
+
+        path = os::standardPathWithSlash(registry::getValue<std::string>(RKEY_ENGINE_PATH)) + DHEWM3_EXE_NAME;
+        if (isFile(path)) return path;
+
+        // The engine is often in the folder it was built in
+        wxFileDialog dialog(GlobalMainFrame().getWxTopLevelWindow(), wxString(_("Where is the dhewm3 executable?")),
+            wxString(), wxString(DHEWM3_EXE_NAME), wxString(wxFileSelectorDefaultWildcardStr), wxFD_OPEN | wxFD_FILE_MUST_EXIST);
+
+        if (dialog.ShowModal() != wxID_OK) return {};
+
+        path = os::standardPath(dialog.GetPath().ToStdString());
+        registry::setValue(RKEY_DHEWM3_EXECUTABLE, path);
+        return path;
+    }
+
+    // The name of the mod folder like the game knows it, empty for the base game
+    std::string getDhewm3ModName(const std::string& registryKey)
+    {
+        auto name = registry::getValue<std::string>(registryKey);
+        return string::to_lower_copy(name) == "base" ? std::string() : name;
+    }
+
+    bool startDhewm3(const std::string& executable)
+    {
+        auto gamePath = os::standardPathWithSlash(registry::getValue<std::string>(RKEY_ENGINE_PATH));
+        gamePath.pop_back();
+
+        // com_launcher 0: the game and mod are known already
+        std::vector<std::wstring> arguments
+        {
+            wxString(executable).ToStdWstring(),
+            L"+set", L"com_automation", L"1",
+            L"+set", L"com_launcher", L"0",
+            L"+set", L"fs_basepath", wxString(gamePath).ToStdWstring(),
+        };
+
+        auto modName = getDhewm3ModName(RKEY_FS_GAME);
+        auto modBaseName = getDhewm3ModName(RKEY_FS_GAME_BASE);
+
+        if (!modName.empty())
+        {
+            arguments.insert(arguments.end(), { L"+set", L"fs_game", wxString(modName).ToStdWstring() });
+        }
+
+        if (!modBaseName.empty())
+        {
+            arguments.insert(arguments.end(), { L"+set", L"fs_game_base", wxString(modBaseName).ToStdWstring() });
+        }
+
+        std::vector<const wchar_t*> argv;
+        for (const auto& argument : arguments) argv.push_back(argument.c_str());
+        argv.push_back(nullptr);
+
+        wxExecuteEnv env;
+        env.cwd = wxString(fs::path(executable).parent_path().string()); // its DLLs are there
+
+        return wxExecute(argv.data(), wxEXEC_ASYNC, nullptr, &env) > 0;
+    }
+}
+
+void GameConnection::playInDhewm3(bool build, bool fromCamera)
+{
+    if (_restartInProgress) return;
+
+    if (GlobalMapModule().isUnnamed())
+    {
+        GlobalCommandSystem().executeCommand("SaveMap"); // asks for the name
+        if (GlobalMapModule().isUnnamed()) return;
+    }
+
+    auto mapsPath = os::standardPathWithSlash(GlobalGameManager().getMapPath());
+    auto fullPath = os::standardPath(GlobalMapModule().getMapName());
+    auto mapName = os::getRelativePath(fullPath, mapsPath);
+
+    if (mapName == fullPath)
+    {
+        radiant::NotificationMessage::SendError(fmt::format(
+            _("The game can only find maps in this folder:\n{0}\n\nSave the map there to play it."), mapsPath));
+        return;
+    }
+
+    mapName = os::removeExtension(mapName);
+
+    auto modified = GlobalMapModule().isModified();
+    saveMapIfNeeded();
+    if (modified && GlobalMapModule().isModified()) return; // not saved, there was a message about that already
+
+    std::string executable;
+
+    if (!connect())
+    {
+        executable = getDhewm3Executable();
+        if (executable.empty()) return;
+    }
+
+    enum Steps
+    {
+        STEP_START,
+        STEP_ATTACH,
+        STEP_BUILD,
+        STEP_MAP,
+        STEP_INGAME,
+        STEP_FINISHED = -1,
+    };
+
+    struct State
+    {
+        wxLongLong startTime;
+        wxLongLong lastTry;
+        int seqno = 0;
+        std::string viewPos;
+    };
+
+    auto state = std::make_shared<State>();
+
+    if (fromCamera)
+    {
+        try
+        {
+            auto& camera = GlobalCameraManager().getActiveView();
+            auto origin = camera.getCameraOrigin();
+            // Without pitch and roll the player lands on the floor
+            state->viewPos = fmt::format("setviewpos {:0.3f} {:0.3f} {:0.3f} {:0.3f}",
+                origin.x(), origin.y(), origin.z(), camera.getCameraAngles().y());
+        }
+        catch (const std::runtime_error&)
+        {
+            // no camera view, play from the start
+        }
+    }
+
+    auto implementation = [=](int step) -> MultistepProcReturn
+    {
+        auto fail = [](const std::string& message) -> MultistepProcReturn
+        {
+            radiant::NotificationMessage::SendError(message);
+            return { STEP_FINISHED, {} };
+        };
+
+        try
+        {
+            switch (step)
+            {
+            case STEP_START:
+                setCameraSyncEnabled(false);
+                if (executable.empty()) return { STEP_BUILD, {} };
+
+                if (!startDhewm3(executable))
+                {
+                    // Ask for the executable the next time
+                    registry::setValue(RKEY_DHEWM3_EXECUTABLE, std::string());
+                    return fail(fmt::format(_("Failed to start {0}"), executable));
+                }
+
+                state->startTime = wxGetUTCTimeMillis();
+                state->lastTry = 0;
+                return { STEP_ATTACH, {} };
+
+            case STEP_ATTACH:
+            {
+                constexpr int AttachTimeout = 120000; // the first start has to compile shaders and cache images
+                constexpr int AttachRetry = 1000;
+
+                auto now = wxGetUTCTimeMillis();
+
+                if (now - state->lastTry > AttachRetry)
+                {
+                    state->lastTry = now;
+                    if (connect()) return { STEP_BUILD, {} };
+                }
+
+                if (now - state->startTime > AttachTimeout)
+                {
+                    return fail(_("The game was started but doesn't answer.\n"
+                        "This needs a dhewm3 version with com_automation. A game that was running before has to be closed."));
+                }
+
+                return { STEP_ATTACH, { SEQNO_WAIT_POLL } };
+            }
+
+            case STEP_BUILD:
+            {
+                auto modName = getDhewm3ModName(RKEY_FS_GAME);
+                auto runningMod = executeQueryStatus()["currentfm"];
+
+                if (string::to_lower_copy(runningMod) != string::to_lower_copy(modName) &&
+                    string::to_lower_copy(runningMod) != (modName.empty() ? "base" : string::to_lower_copy(modName)))
+                {
+                    return fail(fmt::format(_("The running game uses the mod \"{0}\", but the map belongs to \"{1}\".\n"
+                        "Close the game and try again."), runningMod.empty() ? "base" : runningMod, modName.empty() ? "base" : modName));
+                }
+
+                if (!build) return { STEP_MAP, {} };
+
+                // The running map would only slow down the build
+                state->seqno = _engine->executeRequestAsync(TAG_GENERIC,
+                    composeConExecRequest(fmt::format("disconnect\ndmap \"maps/{0}\"", mapName)));
+                return { STEP_MAP, { state->seqno } };
+            }
+
+            case STEP_MAP:
+                if (state->seqno != 0)
+                {
+                    auto response = _engine->getResponse(state->seqno);
+
+                    if (response.find("leaked") != std::string::npos)
+                    {
+                        return fail(_("The map has a leak: there is a hole to the outside, or an entity is outside of the map.\n"
+                            "The map was not started. The console of the game shows the details."));
+                    }
+
+                    if (response.find("ERROR:") != std::string::npos || response.find("seconds for dmap") == std::string::npos)
+                    {
+                        return fail(_("The game failed to build the map. The console of the game shows the details."));
+                    }
+                }
+
+                state->seqno = _engine->executeRequestAsync(TAG_GENERIC,
+                    composeConExecRequest(fmt::format("map \"{0}\"", mapName)));
+                return { STEP_INGAME, { state->seqno } };
+
+            case STEP_INGAME:
+            {
+                auto runningMap = executeQueryStatus()["mapname"];
+
+                if (string::to_lower_copy(runningMap) != string::to_lower_copy(mapName))
+                {
+                    return fail(build ? _("The game failed to start the map. The console of the game shows the details.") :
+                        _("The game failed to start the map. Was it built already?"));
+                }
+
+                if (!state->viewPos.empty())
+                {
+                    executeGenericRequest(composeConExecRequest(state->viewPos));
+                }
+
+                return { STEP_FINISHED, {} };
+            }
+            }
+        }
+        catch (const DisconnectException&)
+        {
+            return fail(_("The connection to the game was lost."));
+        }
+
+        return { STEP_FINISHED, {} };
+    };
+
+    _engine->executeMultistepProc(TAG_RESTART, implementation, STEP_START);
+
+    _restartInProgress = true;
+    signal_StatusChanged.emit(0);
+
+    // The steps are run by the think loop, also before there is a connection
+    setThinkLoop(true);
+}
+// End of Code Modification - Dhewm3 Link
+
 bool GameConnection::isGameRestarting() const
 {
     return _restartInProgress;
@@ -571,7 +870,8 @@ void GameConnection::backSyncCamera()
 {
     try {
         _engine->waitForTags();
-        std::string text = executeGenericRequest(composeConExecRequest("getviewpos"));
+        // Code Modification - Dhewm3 Link: the plain command prints less in dhewm3
+        std::string text = executeGenericRequest(composeConExecRequest(_isDhewm3 ? "getviewpos full" : "getviewpos"));
 
         Vector3 orig, angles;
         if (sscanf(text.c_str(), "%lf%lf%lf%lf%lf%lf", &orig.x(), &orig.y(), &orig.z(), &angles.x(), &angles.y(), &angles.z()) == 6) {
@@ -812,7 +1112,8 @@ StringSet GameConnection::getDependencies() const
     static StringSet _dependencies {
         MODULE_CAMERA_MANAGER, MODULE_COMMANDSYSTEM, MODULE_MAP,
         MODULE_SCENEGRAPH, MODULE_SELECTIONSYSTEM, MODULE_EVENTMANAGER,
-        MODULE_MENUMANAGER, MODULE_USERINTERFACE, MODULE_MAINFRAME
+        MODULE_MENUMANAGER, MODULE_USERINTERFACE, MODULE_MAINFRAME,
+        MODULE_PREFERENCESYSTEM // Code Modification - Dhewm3 Link
     };
     return _dependencies;
 }
@@ -820,8 +1121,33 @@ StringSet GameConnection::getDependencies() const
 void GameConnection::initialiseModule(const IApplicationContext& ctx)
 {
     // Don't add any commands if the hot_reload feature is not enabled by the current Game
-    if (!GlobalGameManager().currentGame()->hasFeature("hot_reload"))
+    // Code Modification - Dhewm3 Link
+    _isDhewm3 = GlobalGameManager().currentGame()->hasFeature("dhewm3_link");
+    if (!_isDhewm3 && !GlobalGameManager().currentGame()->hasFeature("hot_reload"))
         return;
+
+    if (_isDhewm3)
+    {
+        GlobalCommandSystem().addCommand("PlayInDhewm3", [this](const cmd::ArgumentList& args)
+        {
+            auto has = [&](const char* option)
+            {
+                return std::any_of(args.begin(), args.end(), [&](const cmd::Argument& arg) { return arg.getString() == option; });
+            };
+            playInDhewm3(!has("nobuild"), has("camera"));
+        }, cmd::Signature(cmd::ARGTYPE_STRING | cmd::ARGTYPE_OPTIONAL, cmd::ARGTYPE_STRING | cmd::ARGTYPE_OPTIONAL));
+
+        GlobalMenuManager().add("main/map", "playInDhewm3", ui::menu::ItemType::Item,
+            _("Build and Play"), "", "PlayInDhewm3");
+        GlobalMenuManager().add("main/map", "playInDhewm3FromCamera", ui::menu::ItemType::Item,
+            _("Build and Play from Camera"), "", "PlayInDhewm3 camera");
+        GlobalMenuManager().add("main/map", "playInDhewm3NoBuild", ui::menu::ItemType::Item,
+            _("Play without Building"), "", "PlayInDhewm3 nobuild");
+
+        GlobalPreferenceSystem().getPage(_("Game")).appendPathEntry(
+            _("dhewm3 executable"), RKEY_DHEWM3_EXECUTABLE, false);
+    }
+    // End of Code Modification - Dhewm3 Link
 
     GlobalMenuManager().add("main/map", "GameConnectionPanel", ui::menu::ItemType::Item, _("Game Connection..."),
         "", fmt::format("{0}{1}", ui::TOGGLE_CONTROL_STATEMENT_PREFIX, ui::GameConnectionControl::Name));
