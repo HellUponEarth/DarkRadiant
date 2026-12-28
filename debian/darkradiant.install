@@ -1,6 +1,7 @@
 usr/bin
 usr/lib/*/darkradiant/lib*
 usr/lib/*/darkradiant/modules
+usr/lib/*/darkradiant/plugins/libclaude*
 usr/share/darkradiant/scripts
 usr/share/darkradiant
 usr/share/doc/darkradiant

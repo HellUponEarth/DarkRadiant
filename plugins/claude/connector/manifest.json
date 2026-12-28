@@ -1,0 +1,17 @@
+{
+  "manifest_version": "0.3",
+  "name": "darkradiant",
+  "display_name": "DarkRadiant",
+  "version": "1.0.0",
+  "description": "Work on the map that is open in DarkRadiant on this computer: look around, light rooms, edit entities.",
+  "author": { "name": "Dhewm3Enhanced contributors" },
+  "license": "GPL-2.0-or-later",
+  "server": {
+    "type": "node",
+    "entry_point": "server.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server.js"]
+    }
+  }
+}

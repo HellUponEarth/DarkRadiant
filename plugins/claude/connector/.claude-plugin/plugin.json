@@ -1,0 +1,7 @@
+{
+  "name": "darkradiant",
+  "version": "1.0.0",
+  "description": "Work on the map that is open in DarkRadiant on this computer: look around, light rooms, edit entities.",
+  "author": { "name": "Dhewm3Enhanced contributors" },
+  "license": "GPL-2.0-or-later"
+}

@@ -116,6 +116,7 @@ add_subdirectory(libs/module)
 # Mandatory modules
 add_subdirectory(plugins/script)
 add_subdirectory(plugins/sound)
+add_subdirectory(plugins/claude)
 
 # Optional Git plugin
 if (${ENABLE_GIT_PLUGIN})
