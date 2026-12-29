@@ -650,4 +650,60 @@ TEST(ContinuousBufferTest, SyncToBufferAfterApplyingTransaction)
     EXPECT_TRUE(checkDataInBufferObject(buffer, handle2, *bufferObject, eight)) << "Data sync unsuccessful";
 }
 
+// Many small modifications spread across a large buffer must not cause everything in between to be uploaded
+TEST(ContinuousBufferTest, SyncUploadsOnlyModifiedRanges)
+{
+    constexpr std::size_t SlotSize = 1000;
+    constexpr std::size_t NumSlots = 400;
+
+    render::ContinuousBuffer<int> buffer(SlotSize * NumSlots);
+    auto bufferObject = std::make_shared<TestBufferObject>();
+
+    std::vector<render::ContinuousBuffer<int>::Handle> handles;
+    std::vector<std::vector<int>> expected;
+
+    for (std::size_t i = 0; i < NumSlots; ++i)
+    {
+        handles.push_back(buffer.allocate(SlotSize));
+        expected.emplace_back(SlotSize, static_cast<int>(i));
+        buffer.setData(handles.back(), expected.back());
+    }
+
+    buffer.syncModificationsToBufferObject(bufferObject);
+    bufferObject->totalByteCount = 0;
+    bufferObject->uploadCount = 0;
+
+    // Change a few elements in every second slot, in reverse order and some of them twice
+    const std::vector<int> four{ -1, -2, -3, -4 };
+    std::size_t numChanged = 0;
+
+    for (std::size_t i = NumSlots; i >= 2; i -= 2)
+    {
+        auto slot = i - 2;
+        buffer.setSubData(handles[slot], 10, four);
+        if (slot % 3 == 0) buffer.setSubData(handles[slot], 12, four);
+
+        std::copy(four.begin(), four.end(), expected[slot].begin() + 10);
+        if (slot % 3 == 0) std::copy(four.begin(), four.end(), expected[slot].begin() + 12);
+        numChanged += slot % 3 == 0 ? 6 : 4;
+    }
+
+    buffer.syncModificationsToBufferObject(bufferObject);
+
+    EXPECT_EQ(bufferObject->totalByteCount, numChanged * sizeof(int)) << "Unmodified data has been uploaded";
+    EXPECT_EQ(bufferObject->uploadCount, NumSlots / 2) << "Overlapping changes should be uploaded once";
+
+    for (std::size_t i = 0; i < NumSlots; ++i)
+    {
+        EXPECT_TRUE(checkDataInBufferObject(buffer, handles[i], *bufferObject, expected[i])) << "Data sync unsuccessful";
+    }
+
+    // Changes close to each other go into a single upload
+    bufferObject->uploadCount = 0;
+    buffer.setSubData(handles[7], 0, four);
+    buffer.setSubData(handles[7], 20, four);
+    buffer.syncModificationsToBufferObject(bufferObject);
+    EXPECT_EQ(bufferObject->uploadCount, 1) << "Neighbouring changes should be uploaded together";
+}
+
 }

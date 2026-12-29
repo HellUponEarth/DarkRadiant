@@ -14,6 +14,10 @@ public:
     std::size_t lastUsedOffset;
     std::size_t lastUsedByteCount;
 
+    // Everything passed to setData so far
+    std::size_t totalByteCount = 0;
+    std::size_t uploadCount = 0;
+
     void bind() override {}
     void unbind() override {}
 
@@ -21,6 +25,8 @@ public:
     {
         lastUsedOffset = offset;
         lastUsedByteCount = numBytes;
+        totalByteCount += numBytes;
+        ++uploadCount;
 
         auto current = firstElement;
         for (auto i = 0; i < numBytes; ++i)

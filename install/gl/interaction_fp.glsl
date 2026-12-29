@@ -28,7 +28,7 @@ varying vec2 var_TexDiffuse;
 varying vec2 var_TexBump;
 varying vec2 var_TexSpecular;
 
-varying vec3 var_vertex; // in world space
+varying vec3 var_vertex; // Code Modification - Model Lighting: in object space, like the light and view origins
 varying vec4 var_tex_atten_xy_z;
 varying mat3 var_mat_os2ts;
 varying vec4 var_Colour; // colour to be multiplied on the final fragment

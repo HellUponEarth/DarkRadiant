@@ -5,6 +5,9 @@ install(TARGETS darkradiant math xmlutil scene wxutil
 install(TARGETS radiantcore script sound
         LIBRARY DESTINATION ${PKGLIBDIR}/modules)
 
+# Install the connection to Claude
+install(TARGETS claude LIBRARY DESTINATION ${PKGLIBDIR}/plugins)
+
 # Install Dark Mod plugins
 if (ENABLE_DM_PLUGINS)
     install(TARGETS dm_stimresponse dm_objectives dm_difficulty dm_editing

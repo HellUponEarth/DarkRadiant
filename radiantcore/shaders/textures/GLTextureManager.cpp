@@ -53,7 +53,13 @@ TexturePtr GLTextureManager::getBinding(const NamedBindablePtr& bindable,
     }
 
     // Create and insert texture object, if it is valid
+    // Code Modification - Claude Connection: Textures load when they are first drawn, and loading unbinds what the
+    // active unit holds. In the lit view that is the shadow map, so the first picture of a place had no shadows.
+    GLint previousTexture = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
     auto texture = bindable->bindTexture(identifier, role);
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previousTexture));
+    // End of Code Modification - Claude Connection
     if (texture)
     {
         _textures.emplace(identifier, texture);

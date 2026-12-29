@@ -44,8 +44,10 @@ void main()
     // The position of the vertex in light space (used in shadow mapping)
     var_WorldLightDirection = worldVertex.xyz - u_WorldLightOrigin;
 
-	// assign position in world space
-	var_vertex = worldVertex.xyz;
+	// Code Modification - Model Lighting: The light and view origins are in object space, so the position must be too.
+	// In world space every model with a transform was lit from a wrong direction, mostly black far from the map origin.
+	var_vertex = attr_Position.xyz;
+	// End of Code Modification - Model Lighting
 
     // Apply the texture matrix to get the texture coords for this vertex
     var_TexDiffuse.x = dot(u_DiffuseTextureMatrix[0], attr_TexCoord);

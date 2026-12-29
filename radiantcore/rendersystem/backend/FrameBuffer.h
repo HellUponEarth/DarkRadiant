@@ -14,6 +14,7 @@ private:
     std::size_t _width;
     std::size_t _height;
     GLuint _textureNumber;
+    GLint _previousFbo = 0; // Code Modification - Claude Connection
 
     FrameBuffer() :
         _fbo(0),
@@ -48,13 +49,17 @@ public:
 
     void bind()
     {
+        // Code Modification - Claude Connection: The scene itself may be drawn into a buffer, for a picture.
+        // Going back to 0 would send everything after the shadow maps to the window instead.
+        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &_previousFbo);
+        // End of Code Modification - Claude Connection
         glBindFramebuffer(GL_FRAMEBUFFER, _fbo);
         debug::assertNoGlErrors();
     }
 
     void unbind()
     {
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(_previousFbo)); // Code Modification - Claude Connection
         debug::assertNoGlErrors();
     }
 
