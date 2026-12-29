@@ -21,6 +21,9 @@ namespace
 {
     // Registry key holding texture types
     const char* const GKEY_IMAGE_TYPES = "/filetypes/texture//extension";
+
+    // Code Modification - Image Cache: where dhewm3 keeps the textures it has already compressed
+    const char* const IMAGE_CACHE_PREFIX = "imagecache/";
 }
 
 void ImageLoader::addLoaderToMap(const ImageTypeLoader::Ptr& loader)
@@ -88,6 +91,14 @@ ImagePtr ImageLoader::imageFromVFS(const std::string& rawName) const
 			return ldr.load(*file);
 		}
 	}
+
+    // Code Modification - Image Cache: Mods for our engine may ship only the compressed copies of their textures,
+    // without the images they were made from (see image_cacheCompressed in the engine).
+    if (auto file = GlobalFileSystem().openFile(IMAGE_CACHE_PREFIX + string::to_lower_copy(name) + ".dds"))
+    {
+        return _loadersByExtension.at("dds")->load(*file);
+    }
+    // End of Code Modification - Image Cache
 
     // File not found
 	return ImagePtr();

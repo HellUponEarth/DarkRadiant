@@ -108,7 +108,7 @@ public:
     GLenum getGLFormat() const override { return _format; }
 
     /* BindableTexture implementation */
-    TexturePtr bindTexture(const std::string& name, Role /* role */) const
+    TexturePtr bindTexture(const std::string& name, Role role) const
     {
         // Allocate a new texture number and store it into the Texture structure
         GLuint textureNum;
@@ -118,6 +118,13 @@ public:
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
                         GL_LINEAR_MIPMAP_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+        // Code Modification - Image Cache: Doom 3 stores the x of a DXT5 normal map in the alpha channel (RXGB)
+        if (role == Role::NORMAL_MAP && _format == GL_COMPRESSED_RGBA_S3TC_DXT5_EXT)
+        {
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_ALPHA);
+        }
+        // End of Code Modification - Image Cache
 
         debug::checkGLErrors("before uploading DDS mipmaps");
         for (std::size_t i = 0; i < _mipMapInfo.size(); ++i)

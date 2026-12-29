@@ -97,6 +97,18 @@ TEST_F(ImageLoadingTest, LoadPngGreyscaleWithAlpha)
     }
 }
 
+// Code Modification - Image Cache: mods for dhewm3 may ship only the compressed copy of a texture
+TEST_F(ImageLoadingTest, LoadFromImageCache)
+{
+    auto img = GlobalImageLoader().imageFromVFS("textures/Cached/only_cached_d.tga");
+    ASSERT_TRUE(img);
+    EXPECT_EQ(img->getWidth(), 128);
+    EXPECT_TRUE(img->isPrecompressed());
+
+    EXPECT_FALSE(GlobalImageLoader().imageFromVFS("textures/cached/not_there.tga"));
+}
+// End of Code Modification - Image Cache
+
 TEST_F(ImageLoadingTest, LoadInvalidDDS)
 {
     auto img = loadImage("textures/dds/not_a_dds.dds");
