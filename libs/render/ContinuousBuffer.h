@@ -1,8 +1,10 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <stack>
 #include <limits>
+#include <utility>
 #include <vector>
 #include "igeometrystore.h"
 #include "itextstream.h"
@@ -83,6 +85,12 @@ private:
 
     // The slots that have been modified in between syncs
     std::vector<ModifiedMemoryChunk> _unsyncedModifications;
+
+    // Unmodified elements between two modified ranges that are uploaded along with them, to save a call
+    static constexpr std::size_t MaxGapToUpload = 256;
+
+    // Begin and end of each modified range, only used while syncing (kept to save allocations)
+    std::vector<std::pair<std::size_t, std::size_t>> _modifiedRanges;
 
     std::size_t _allocatedElements;
 
@@ -326,56 +334,46 @@ public:
         }
         else
         {
-            std::size_t minimumOffset = std::numeric_limits<std::size_t>::max();
-            std::size_t maximumOffset = 0;
+            // Size is the same, only upload what has been modified
+            _modifiedRanges.clear();
 
-            std::size_t elementsToCopy = 0;
-
-            // Size is the same, apply the updates to the GPU buffer
-            // Determine the modified memory range
-            for (auto& modifiedChunk : _unsyncedModifications)
+            for (const auto& chunk : _unsyncedModifications)
             {
-                auto& slot = _slots[modifiedChunk.handle];
+                const auto& slot = _slots[chunk.handle];
 
-                // Prevent the slot from exceeding its boundaries
-                // It's possible that this is chunk has been modified before it has been freed
-                if (modifiedChunk.numElements > slot.Size)
-                {
-                    modifiedChunk.numElements = slot.Size;
-                }
+                // Prevent the chunk from exceeding the boundaries of its slot (and of the buffer),
+                // it's possible that it has been modified before the slot has been freed
+                auto begin = slot.Offset + std::min(chunk.offset, slot.Size);
+                auto end = std::min(begin + chunk.numElements, slot.Offset + slot.Size);
 
-                minimumOffset = std::min(slot.Offset + modifiedChunk.offset, minimumOffset);
-                maximumOffset = std::max(slot.Offset + modifiedChunk.offset + modifiedChunk.numElements, maximumOffset);
-
-                elementsToCopy += modifiedChunk.numElements;
+                if (begin < end) _modifiedRanges.emplace_back(begin, end);
             }
 
-            // Restrict the maximum offset to the buffer size just to be safe
-            maximumOffset = std::min(maximumOffset, _buffer.size());
-
-            // Copy the data in one single operation or in multiple, depending on the effort
-            if (elementsToCopy > 0)
+            if (!_modifiedRanges.empty())
             {
+                std::sort(_modifiedRanges.begin(), _modifiedRanges.end());
+
                 buffer->bind();
 
-                // Less than a couple of operations will be copied piece by piece
-                if (_unsyncedModifications.size() < 100)
-                {
-                    for (auto modifiedChunk : _unsyncedModifications)
-                    {
-                        auto& slot = _slots[modifiedChunk.handle];
+                // Neighbouring ranges are cheaper to upload in one go, including the small gap between them.
+                // Larger gaps must not be uploaded: the slots changing in every frame (like particles) can be
+                // spread across the whole buffer, which takes up hundreds of megabytes in maps with detailed models.
+                auto pending = _modifiedRanges.front();
 
-                        buffer->setData((slot.Offset + modifiedChunk.offset) * sizeof(ElementType),
-                            reinterpret_cast<unsigned char*>(_buffer.data() + slot.Offset + modifiedChunk.offset),
-                            modifiedChunk.numElements * sizeof(ElementType));
+                for (const auto& range : _modifiedRanges)
+                {
+                    if (range.first > pending.second + MaxGapToUpload)
+                    {
+                        uploadRange(*buffer, pending);
+                        pending = range;
+                    }
+                    else
+                    {
+                        pending.second = std::max(pending.second, range.second);
                     }
                 }
-                else // copy everything in between minimum and maximum in one operation
-                {
-                    buffer->setData(minimumOffset * sizeof(ElementType),
-                        reinterpret_cast<unsigned char*>(_buffer.data() + minimumOffset),
-                        (maximumOffset - minimumOffset) * sizeof(ElementType));
-                }
+
+                uploadRange(*buffer, pending);
 
                 buffer->unbind();
             }
@@ -385,6 +383,12 @@ public:
     }
 
 private:
+    void uploadRange(IBufferObject& buffer, const std::pair<std::size_t, std::size_t>& range)
+    {
+        buffer.setData(range.first * sizeof(ElementType), reinterpret_cast<unsigned char*>(_buffer.data() + range.first),
+            (range.second - range.first) * sizeof(ElementType));
+    }
+
     bool findLeftFreeSlot(const SlotInfo& slotToTouch, Handle& found)
     {
         auto numSlots = _slots.size();
