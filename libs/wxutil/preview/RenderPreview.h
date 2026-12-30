@@ -161,6 +161,15 @@ protected:
     // Called right before rendering, returning false will cancel the render algorithm
     virtual bool onPreRender();
 
+    // Code Modification - Engine Preview
+    // Subclasses that have a picture of the scene already can draw it here and return true. Then neither
+    // the scene nor the grid is drawn, because the picture hides nothing behind it.
+    virtual bool drawFinishedPicture() { return false; }
+
+    // Called for every step of the playback, returning false makes it wait
+    virtual bool canAdvanceTime() { return true; }
+    // End of Code Modification - Engine Preview
+
     // Called after the render phase, can be used to draw custom stuff on the GL widget
     virtual void onPostRender() {}
 

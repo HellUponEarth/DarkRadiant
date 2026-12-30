@@ -26,13 +26,13 @@
 #include <wx/artprov.h>
 #include <wx/process.h>
 // Code Modification - Dhewm3 Link
-#include <wx/filedlg.h>
-#include <wx/frame.h>
 #include <memory>
 #include <vector>
 #include "os/fs.h"
 #include "os/path.h"
 #include "string/case_conv.h"
+#include "Dhewm3Process.h"
+#include "EnginePreview.h"
 // End of Code Modification - Dhewm3 Link
 
 #include "GameConnectionControl.h"
@@ -428,87 +428,6 @@ void GameConnection::restartGame(bool dmap)
 
 // Code Modification - Dhewm3 Link: This is not a part of restartGame, because dhewm3 has no missions to install, keeps
 // maps in subfolders, and its executable can be anywhere.
-namespace
-{
-    constexpr const char* const RKEY_DHEWM3_EXECUTABLE = "user/ui/gameConnection/dhewm3Executable";
-
-#ifdef _WIN32
-    constexpr const char* const DHEWM3_EXE_NAME = "dhewm3.exe";
-#else
-    constexpr const char* const DHEWM3_EXE_NAME = "dhewm3";
-#endif
-
-    // Returns an empty string if the user cancelled the selection
-    std::string getDhewm3Executable()
-    {
-        auto isFile = [](const std::string& path)
-        {
-            std::error_code error;
-            return !path.empty() && fs::is_regular_file(fs::path(path), error);
-        };
-
-        auto path = registry::getValue<std::string>(RKEY_DHEWM3_EXECUTABLE);
-        if (isFile(path)) return path;
-
-        path = os::standardPathWithSlash(registry::getValue<std::string>(RKEY_ENGINE_PATH)) + DHEWM3_EXE_NAME;
-        if (isFile(path)) return path;
-
-        // The engine is often in the folder it was built in
-        wxFileDialog dialog(GlobalMainFrame().getWxTopLevelWindow(), wxString(_("Where is the dhewm3 executable?")),
-            wxString(), wxString(DHEWM3_EXE_NAME), wxString(wxFileSelectorDefaultWildcardStr), wxFD_OPEN | wxFD_FILE_MUST_EXIST);
-
-        if (dialog.ShowModal() != wxID_OK) return {};
-
-        path = os::standardPath(dialog.GetPath().ToStdString());
-        registry::setValue(RKEY_DHEWM3_EXECUTABLE, path);
-        return path;
-    }
-
-    // The name of the mod folder like the game knows it, empty for the base game
-    std::string getDhewm3ModName(const std::string& registryKey)
-    {
-        auto name = registry::getValue<std::string>(registryKey);
-        return string::to_lower_copy(name) == "base" ? std::string() : name;
-    }
-
-    bool startDhewm3(const std::string& executable)
-    {
-        auto gamePath = os::standardPathWithSlash(registry::getValue<std::string>(RKEY_ENGINE_PATH));
-        gamePath.pop_back();
-
-        // com_launcher 0: the game and mod are known already
-        std::vector<std::wstring> arguments
-        {
-            wxString(executable).ToStdWstring(),
-            L"+set", L"com_automation", L"1",
-            L"+set", L"com_launcher", L"0",
-            L"+set", L"fs_basepath", wxString(gamePath).ToStdWstring(),
-        };
-
-        auto modName = getDhewm3ModName(RKEY_FS_GAME);
-        auto modBaseName = getDhewm3ModName(RKEY_FS_GAME_BASE);
-
-        if (!modName.empty())
-        {
-            arguments.insert(arguments.end(), { L"+set", L"fs_game", wxString(modName).ToStdWstring() });
-        }
-
-        if (!modBaseName.empty())
-        {
-            arguments.insert(arguments.end(), { L"+set", L"fs_game_base", wxString(modBaseName).ToStdWstring() });
-        }
-
-        std::vector<const wchar_t*> argv;
-        for (const auto& argument : arguments) argv.push_back(argument.c_str());
-        argv.push_back(nullptr);
-
-        wxExecuteEnv env;
-        env.cwd = wxString(fs::path(executable).parent_path().string()); // its DLLs are there
-
-        return wxExecute(argv.data(), wxEXEC_ASYNC, nullptr, &env) > 0;
-    }
-}
-
 void GameConnection::playInDhewm3(bool build, bool fromCamera)
 {
     if (_restartInProgress) return;
@@ -540,7 +459,7 @@ void GameConnection::playInDhewm3(bool build, bool fromCamera)
 
     if (!connect())
     {
-        executable = getDhewm3Executable();
+        executable = getDhewm3Executable(true);
         if (executable.empty()) return;
     }
 
@@ -596,7 +515,7 @@ void GameConnection::playInDhewm3(bool build, bool fromCamera)
                 setCameraSyncEnabled(false);
                 if (executable.empty()) return { STEP_BUILD, {} };
 
-                if (!startDhewm3(executable))
+                if (startDhewm3(executable, { "com_automation", "1" }) == 0)
                 {
                     // Ask for the executable the next time
                     registry::setValue(RKEY_DHEWM3_EXECUTABLE, std::string());
@@ -1265,4 +1184,5 @@ extern "C" void DARKRADIANT_DLLEXPORT RegisterModule(IModuleRegistry& registry)
 {
     module::performDefaultInitialisation(registry);
     registry.registerModule(std::make_shared<gameconn::GameConnection>());
+    registry.registerModule(std::make_shared<gameconn::EnginePreview>()); // Code Modification - Engine Preview
 }

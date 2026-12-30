@@ -24,6 +24,8 @@ static const int TAGMASK_ALL = -1;
 // results in waking up on next think (suitable for polling).
 static const int SEQNO_WAIT_POLL = -10000;
 
+static const int DEFAULT_PORT = 3879; // Code Modification - Engine Preview: was in the .cpp file
+
 struct MultistepProcReturn {
     // Which step will be executed next time.
     int nextStep;
@@ -46,7 +48,8 @@ public:
 
     // Connect to TDM instance if not connected yet.
     // Returns false if failed to connect, true on success.
-    bool connect();
+    // Code Modification - Engine Preview: more than one engine can run, each on its own port
+    bool connect(int port = DEFAULT_PORT);
     // Disconnect from TDM instance if connected.
     // If force = false, then it waits until all pending requests are finished.
     // If force = true, then all pending requests are dropped, no blocking for sure.

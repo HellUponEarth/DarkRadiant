@@ -14,7 +14,6 @@ namespace gameconn
 namespace
 {
     const char* const DEFAULT_HOST = "localhost";
-    const int DEFAULT_PORT = 3879;
 
     inline std::string seqnoPreamble(std::size_t seq) {
         return fmt::format("seqno {0}\n", seq);
@@ -47,7 +46,7 @@ bool AutomationEngine::hasLostConnection() const
     return _connection && !_connection->isAlive();
 }
 
-bool AutomationEngine::connect()
+bool AutomationEngine::connect(int port)
 {
     if (isAlive())
         return true;    //already connected
@@ -55,10 +54,13 @@ bool AutomationEngine::connect()
     // Make connection using clsocket
     // TODO: make port configurable, as it is in TDM?
     std::unique_ptr<CActiveSocket> connection(new CActiveSocket());
+    // Code Modification - Engine Preview: clsocket leaves it uninitialised. This computer answers at once or never,
+    // and the program stands still for that long.
+    connection->SetConnectTimeout(0, 20000);
     if (
         !connection->Initialize() ||
         !connection->SetNonblocking() ||
-        !connection->Open(DEFAULT_HOST, DEFAULT_PORT))
+        !connection->Open(DEFAULT_HOST, static_cast<uint16>(port))) // Code Modification - Engine Preview
     {
         return false;
     }

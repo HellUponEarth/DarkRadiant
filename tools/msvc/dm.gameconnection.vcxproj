@@ -156,6 +156,8 @@ copy $(DarkRadiantRoot)plugins\dm.gameconnection\*.png $(DarkRadiantRoot)install
     <ClCompile Include="..\..\plugins\dm.gameconnection\GameConnection.cpp" />
     <ClCompile Include="..\..\plugins\dm.gameconnection\GameConnectionPanel.cpp" />
     <ClCompile Include="..\..\plugins\dm.gameconnection\MapObserver.cpp" />
+    <ClCompile Include="..\..\plugins\dm.gameconnection\Dhewm3Process.cpp" />
+    <ClCompile Include="..\..\plugins\dm.gameconnection\EnginePreview.cpp" />
     <ClCompile Include="..\..\plugins\dm.gameconnection\MessageTcp.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -171,6 +173,8 @@ copy $(DarkRadiantRoot)plugins\dm.gameconnection\*.png $(DarkRadiantRoot)install
     <ClInclude Include="..\..\plugins\dm.gameconnection\GameConnectionControl.h" />
     <ClInclude Include="..\..\plugins\dm.gameconnection\GameConnectionPanel.h" />
     <ClInclude Include="..\..\plugins\dm.gameconnection\MapObserver.h" />
+    <ClInclude Include="..\..\plugins\dm.gameconnection\Dhewm3Process.h" />
+    <ClInclude Include="..\..\plugins\dm.gameconnection\EnginePreview.h" />
     <ClInclude Include="..\..\plugins\dm.gameconnection\MessageTcp.h" />
   </ItemGroup>
   <ItemGroup>

@@ -5,6 +5,8 @@ add_library(dm_gameconnection MODULE
             GameConnectionPanel.cpp
             DiffDoom3MapWriter.cpp
             AutomationEngine.cpp
+            Dhewm3Process.cpp
+            EnginePreview.cpp
             GameConnection.cpp
             MapObserver.cpp
             MessageTcp.cpp)
