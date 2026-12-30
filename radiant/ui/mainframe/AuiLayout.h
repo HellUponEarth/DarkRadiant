@@ -48,6 +48,8 @@ public:
 	void saveStateToRegistry();
 	void restoreStateFromRegistry();
     void createFloatingControl(const std::string& controlName);
+    void createBottomControl(const std::string& controlName);
+    void updateKeepingDockedWidths();
 
     void registerControl(const std::string& controlName, const IMainFrame::ControlSettings& defaultSettings);
 

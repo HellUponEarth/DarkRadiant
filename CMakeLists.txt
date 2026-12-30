@@ -117,6 +117,7 @@ add_subdirectory(libs/module)
 add_subdirectory(plugins/script)
 add_subdirectory(plugins/sound)
 add_subdirectory(plugins/claude)
+add_subdirectory(plugins/cutscene)
 
 # Optional Git plugin
 if (${ENABLE_GIT_PLUGIN})

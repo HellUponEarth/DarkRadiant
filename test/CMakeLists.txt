@@ -10,6 +10,9 @@ add_executable(drtest
                CommandSystem.cpp
                ContinuousBuffer.cpp
                CSG.cpp
+               Cutscene.cpp
+               ../plugins/cutscene/Cutscene.cpp
+               ../plugins/cutscene/GameFiles.cpp
                Curves.cpp
                DeclManager.cpp
                DefBlockSyntaxParser.cpp

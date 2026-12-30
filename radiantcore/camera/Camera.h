@@ -49,6 +49,9 @@ public:
     bool getFarClipPlaneEnabled() const override;
     void setFarClipPlaneEnabled(bool enabled) override;
 
+	float getFieldOfView() const override;
+	void setFieldOfView(float degrees) override;
+
 	void freemoveUpdateAxes();
 	void moveUpdateAxes();
 

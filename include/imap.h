@@ -165,6 +165,12 @@ public:
 	*/
 	virtual std::string getMapName() const = 0;
 
+    /**
+     * The file that the map is being written to. With "Save as" the map still has its old name during
+     * MapSaving and MapSaved. Empty at any other time, in MapSaved after a failure, and for an export.
+     */
+    virtual std::string getPathBeingSaved() const = 0;
+
     // Returns true if this map is still unnamed (never saved yet)
     virtual bool isUnnamed() const = 0;
 

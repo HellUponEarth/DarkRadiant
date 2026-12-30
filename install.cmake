@@ -7,6 +7,7 @@ install(TARGETS radiantcore script sound
 
 # Install the connection to Claude
 install(TARGETS claude LIBRARY DESTINATION ${PKGLIBDIR}/plugins)
+install(TARGETS cutscene LIBRARY DESTINATION ${PKGLIBDIR}/plugins)
 
 # Install Dark Mod plugins
 if (ENABLE_DM_PLUGINS)

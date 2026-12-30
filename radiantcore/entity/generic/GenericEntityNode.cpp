@@ -190,7 +190,16 @@ void GenericEntityNode::_freezeTransform()
 
 void GenericEntityNode::updateTransform()
 {
-    setLocalToParent(Matrix4::getTranslation(m_origin));
+    // A model turns with its entity, as in the game. Particles look at the direction of the entity by themselves.
+    const bool turnsModel = getModelKey().getNode() && !_3DdirectionUsesUp;
+    auto transform = Matrix4::getTranslation(m_origin);
+
+    if (turnsModel)
+    {
+        transform.multiplyBy(_allow3Drotations ? m_rotation.getMatrix4() : Matrix4::getRotationAboutZ(math::Degrees(m_angle)));
+    }
+
+    setLocalToParent(transform);
 
     if (_allow3Drotations)
     {
@@ -251,6 +260,9 @@ const Vector3& GenericEntityNode::getWorldPosition() const
 void GenericEntityNode::onChildAdded(const scene::INodePtr& child)
 {
     EntityNode::onChildAdded(child);
+
+    // The angle may have been read before the model
+    if (child == getModelKey().getNode()) updateTransform();
 
     _renderableBox.setFillMode(true);
 

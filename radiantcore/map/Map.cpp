@@ -327,6 +327,11 @@ std::string Map::getMapName() const {
     return _mapName;
 }
 
+std::string Map::getPathBeingSaved() const
+{
+    return _pathBeingSaved;
+}
+
 bool Map::isUnnamed() const {
     return _mapName == _(MAP_UNNAMED_STRING);
 }
@@ -627,7 +632,7 @@ void Map::load(const std::string& filename)
     loadMapResourceFromPath(_mapName);
 }
 
-bool Map::save(const MapFormatPtr& mapFormat)
+bool Map::save(const MapFormatPtr& mapFormat, const std::string& path)
 {
     if (_saveInProgress) return false; // safeguard
 
@@ -647,6 +652,7 @@ bool Map::save(const MapFormatPtr& mapFormat)
     }
 
     _saveInProgress = true;
+    _pathBeingSaved = path.empty() ? _mapName : path;
 
     emitMapEvent(MapSaving);
 
@@ -667,9 +673,11 @@ bool Map::save(const MapFormatPtr& mapFormat)
     catch (IMapResource::OperationException & ex)
     {
         radiant::NotificationMessage::SendError(ex.what());
+        _pathBeingSaved.clear();
     }
 
     emitMapEvent(MapSaved);
+    _pathBeingSaved.clear();
     OperationMessage::Send(_("Map saved"));
 
     _saveInProgress = false;
@@ -870,7 +878,7 @@ bool Map::saveAs()
     _resource->setRootNode(oldResource->getRootNode());
 
     // Try to save the resource, this might fail
-    if (!save(fileInfo.mapFormat))
+    if (!save(fileInfo.mapFormat, fileInfo.fullPath))
     {
         // Failure, revert the change
         _resource = oldResource;

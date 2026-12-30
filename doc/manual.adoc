@@ -1695,6 +1695,48 @@ additionally be moved to view the clicked entity.
 By enabling the *List visible nodes only* checkbox, you can limit the entity
 list to show only entities which are not currently hidden via filters.
 
+== Cutscenes
+
+A cutscene of Doom 3 has a camera that flies along a path, actors that walk and play their animations, sounds and fades.
+Choose *Map > Cutscene Editor...* to make one. The window with the timeline opens below the views.
+
+=== Making a cutscene
+
+. Fly the 3D view to where the cutscene begins and click *New cutscene*. The first camera point is there.
+. Click a later moment on the timeline, fly on, and click *Set camera from the 3D view*. The camera passes smoothly from
+  one point to the next. Its path is shown in yellow in the views.
+. Click *Add actor...* and choose a model and an animation. The figure stands in front of the 3D view.
+. Click a moment in the row of the actor and drag its figure to where it is at that time. Turning it works as well.
+  Its path is shown in blue. An actor without a second point stays where it is.
+. *Add sound...* and a right-click on the row *Sounds and events* add what else happens at the time of the red marker.
+. *Play* shows all of it, through the camera if *Look through the camera* is on.
+. Save the map. The files for the game are written with it.
+
+Everything on the timeline can be dragged to another time, and so can the end. What lies behind the end is not played, but
+it is kept and comes back when the cutscene gets longer. The mouse wheel zooms, a right-click on a row shows what can be
+added or changed there, and undo works as everywhere else. Below the timeline are the settings of what is picked:
+
+* A camera point can be passed smoothly, slow down to a stop, go on in a straight line, or be a *cut*, where a new shot begins.
+  With *Looks at* the camera follows an actor, and the field of view zooms.
+* An actor looks where it walks. If *There only during the cutscene* is off, it stays in the level afterwards.
+
+With nothing picked, the settings are those of the cutscene: how long it is, and when it starts. This is when the
+player walks into the *start box*, when the level begins, or when something calls it: a trigger with the key `call` and
+the value `cutscene::scene_<name>`.
+
+=== What is saved
+
+The cutscene is part of the map, in keys of its camera that begin with `cutscene_`. These files are written next to the map:
+
+* `<map>_<cutscene>.md5camera`, the flight of the camera
+* `<map>.script` with a function for each cutscene. If the level already has a script, it stays, and gets one line that
+  includes `<map>_cutscenes.script`.
+
+The map has to be in the `maps` folder of the game or a mod, otherwise the game does not find them. The geometry of a level
+does not change, so it only has to be compiled again if something else did.
+
+The engine has to be Dhewm3Enhanced for heads on the people of the game and for actors that walk along a path.
+
 == Dark Mod features
 
 The Dark Mod is a considerably more complex game than vanilla Doom 3, and its
