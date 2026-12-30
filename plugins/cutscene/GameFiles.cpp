@@ -57,9 +57,13 @@ std::string quoted(const std::string& text)
 std::string vectorText(const Vector3& value) { return "'" + numbers(value) + "'"; }
 std::string seconds(double time) { return number(time / 1000.0); }
 
-const char* const Helpers = R"(	// waits until a moment, however long the last thing took
+const char* const Helpers = R"(	// At 120 game steps a second the camera moves in every step, but a script only goes on in every second one,
+	// unless its function asks for sys.getFrameTime(). Without it an actor would jerk in the picture of a moving camera.
+
+	// waits until a moment, however long the last thing took
 	void until( float moment ) {
 		float left;
+		sys.getFrameTime();	// goes on in every step
 		left = moment - sys.getTime();
 		if ( left > 0 ) {
 			sys.wait( left );
@@ -70,6 +74,7 @@ const char* const Helpers = R"(	// waits until a moment, however long the last t
 	void walk( entity who, float begin, float end, vector p0, vector p1, vector speed0, vector speed1 ) {
 		float u;
 		float v;
+		sys.getFrameTime();	// goes on in every step
 		until( begin );
 		while ( sys.getTime() < end ) {
 			u = ( sys.getTime() - begin ) / ( end - begin );
@@ -84,6 +89,7 @@ const char* const Helpers = R"(	// waits until a moment, however long the last t
 	void turn( entity who, float begin, float end, float yaw0, float yaw1 ) {
 		vector angles;
 		angles = '0 0 0';
+		sys.getFrameTime();	// goes on in every step
 		until( begin );
 		while ( sys.getTime() < end ) {
 			angles_y = yaw0 + ( yaw1 - yaw0 ) * ( sys.getTime() - begin ) / ( end - begin );
