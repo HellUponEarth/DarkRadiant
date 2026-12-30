@@ -3,6 +3,9 @@
   <ItemGroup>
     <ClCompile Include="..\..\..\test\DoomWadConverter.cpp" />
     <ClCompile Include="..\..\..\test\CSG.cpp" />
+    <ClCompile Include="..\..\..\test\Cutscene.cpp" />
+    <ClCompile Include="..\..\..\plugins\cutscene\Cutscene.cpp" />
+    <ClCompile Include="..\..\..\plugins\cutscene\GameFiles.cpp" />
     <ClCompile Include="..\..\..\test\HeadlessOpenGLContext.cpp" />
     <ClCompile Include="..\..\..\test\Camera.cpp" />
     <ClCompile Include="..\..\..\test\SelectionAlgorithm.cpp" />

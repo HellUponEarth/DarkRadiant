@@ -23,7 +23,7 @@ Camera::Camera(render::IRenderView& view, const std::function<void(bool)>& reque
 	_origin(_prevOrigin), // Use previous origin for camera position
 	_angles(_prevAngles),
 	_requestRedraw(requestRedraw),
-	_fieldOfView(90.0f),
+	_fieldOfView(DEFAULT_FIELD_OF_VIEW),
 	_farClipPlane(32768),
 	_farClipPlaneEnabled(true),
 	_width(0),
@@ -234,6 +234,20 @@ void Camera::setFarClipPlaneEnabled(bool enabled)
 {
     _farClipPlaneEnabled = enabled;
     updateProjection();
+}
+
+float Camera::getFieldOfView() const
+{
+	return _fieldOfView;
+}
+
+void Camera::setFieldOfView(float degrees)
+{
+	if (degrees == _fieldOfView) return;
+
+	_fieldOfView = degrees;
+	updateProjection();
+	queueDraw();
 }
 
 void Camera::updateProjection()

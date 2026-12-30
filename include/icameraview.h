@@ -18,6 +18,9 @@ enum
 	CAMERA_ROLL = 2, // fall over
 };
 
+// How wide the camera sees from the left to the right edge of its window, in degrees
+constexpr float DEFAULT_FIELD_OF_VIEW = 90.0f;
+
 // Abstract class used when handling mouse events
 // see also: class IOrthoView in iorthoview.h
 class ICameraView :
@@ -56,6 +59,10 @@ public:
 	virtual void setFarClipPlaneDistance(float distance) = 0;
 	virtual bool getFarClipPlaneEnabled() const = 0;
 	virtual void setFarClipPlaneEnabled(bool enabled) = 0;
+
+	// Horizontal field of view in degrees
+	virtual float getFieldOfView() const = 0;
+	virtual void setFieldOfView(float degrees) = 0;
 };
 
 class IFreeMoveView :

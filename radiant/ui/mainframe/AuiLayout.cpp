@@ -369,7 +369,51 @@ void AuiLayout::createFloatingControl(const std::string& controlName)
     auto& paneInfo = _auiMgr.GetPane(paneName);
     ensureControlIsActive(paneInfo.window);
 
+    updateKeepingDockedWidths();
+}
+
+void AuiLayout::createBottomControl(const std::string& controlName)
+{
+    const auto& settings = _defaultControlSettings.at(controlName);
+    auto paneName = generateUniquePaneName(controlName);
+
+    createPane(controlName, paneName, [&](auto& paneInfo)
+    {
+        // The layer decides which one gets the corners, the camera and the properties are in layer 0
+        paneInfo.Bottom().Layer(1).CloseButton(true);
+        paneInfo.FloatingSize(settings.defaultFloatingWidth, settings.defaultFloatingHeight);
+        restorePaneLocation(paneInfo);
+
+        // The wxAuiManager ignores the best size, so the wanted height is the minimum one for the first layout
+        paneInfo.MinSize(-1, settings.defaultFloatingHeight);
+    });
+
+    ensureControlIsActive(_auiMgr.GetPane(paneName).window);
+    updateKeepingDockedWidths();
+
+    _auiMgr.GetPane(paneName).MinSize(MIN_SIZE);
+}
+
+// Adding a pane makes the wxAuiManager shrink the docks at the sides to their minimum width
+void AuiLayout::updateKeepingDockedWidths()
+{
+    std::vector<wxWindow*> docked;
+
+    auto& panes = _auiMgr.GetAllPanes();
+    for (std::size_t i = 0; i < panes.GetCount(); ++i)
+    {
+        auto& pane = panes.Item(i);
+        const bool atSide = pane.dock_direction == wxAUI_DOCK_LEFT || pane.dock_direction == wxAUI_DOCK_RIGHT;
+
+        if (!atSide || !pane.IsDocked() || !pane.IsShown() || pane.IsToolbar() || pane.rect.width <= 0) continue;
+
+        pane.MinSize(pane.rect.width, -1);
+        docked.push_back(pane.window);
+    }
+
     _auiMgr.Update();
+
+    for (auto window : docked) _auiMgr.GetPane(window).MinSize(MIN_SIZE);
 }
 
 void AuiLayout::registerControl(const std::string& controlName, const IMainFrame::ControlSettings& defaultSettings)
@@ -394,6 +438,10 @@ void AuiLayout::createControl(const std::string& controlName)
 
     case IMainFrame::Location::FloatingWindow:
         createFloatingControl(controlName);
+        break;
+
+    case IMainFrame::Location::Bottom:
+        createBottomControl(controlName);
         break;
     }
 }
@@ -559,6 +607,10 @@ void AuiLayout::toggleControl(const std::string& controlName)
                     // Set the minimum width of this restored pane otherwise the
                     // wxAuiManager::Update() routine is resetting the pane to its minimum dimensions
                     paneInfo.MinSize(paneInfo.rect.GetSize().x, -1);
+                }
+                else if (paneInfo.dock_direction == wxAUI_DOCK_BOTTOM && paneInfo.IsDocked())
+                {
+                    paneInfo.MinSize(-1, paneInfo.rect.GetSize().y);
                 }
 
                 ensureControlIsActive(p->control);

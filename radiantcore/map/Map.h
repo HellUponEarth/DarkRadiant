@@ -58,6 +58,7 @@ private:
 	scene::INodePtr _worldSpawnNode; // "classname" "worldspawn" !
 
 	bool _saveInProgress;
+	std::string _pathBeingSaved;
 
 	// A local helper object, observing the radiant module
 	ScaledModelExporter _scaledModelExporter;
@@ -112,6 +113,7 @@ public:
 	bool isUnnamed() const override;
 	void setMapName(const std::string& newName);
 	std::string getMapName() const override;
+	std::string getPathBeingSaved() const override;
 	sigc::signal<void>& signal_mapNameChanged() override;
     void forEachPointfile(PointfileFunctor func) const override;
     void showPointFile(const fs::path& filePath) override;
@@ -127,7 +129,8 @@ public:
 	 *
 	 * @returns: TRUE if the save was successful, FALSE if an error occurred.
 	 */
-	bool save(const MapFormatPtr& mapFormat = MapFormatPtr());
+	/// path: where to, if that is not the name of the map yet
+	bool save(const MapFormatPtr& mapFormat = MapFormatPtr(), const std::string& path = std::string());
 
 	/**
 	 * greebo: Asks the user for a new filename and saves the map if

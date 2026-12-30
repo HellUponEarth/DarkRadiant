@@ -101,6 +101,7 @@ public:
     {
         PropertyPanel,  // a tab in the property notebook
         FloatingWindow, // a floating window
+        Bottom,         // docked below the views, over the whole width
     };
 
     struct ControlSettings
@@ -121,6 +122,13 @@ public:
         static ControlSettings floating(int width, int height)
         {
             return {Location::FloatingWindow, false, width, height};
+        }
+
+        /// Convenience constructor for a control that is docked below the views. The size is
+        /// the one it gets when the user drags it out, the height counts for the docked one too.
+        static ControlSettings bottom(int width, int height)
+        {
+            return {Location::Bottom, false, width, height};
         }
     };
 

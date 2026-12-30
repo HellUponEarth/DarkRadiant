@@ -84,15 +84,18 @@ TexturePtr CShader::getEditorImage()
 
         if (!editorTex)
         {
-            // If there is no editor expression defined, use the an image from a layer, but no Bump or speculars
+            // If there is no editor expression defined, use an image from a layer, but no Bump or speculars.
+            // A diffusemap comes first: id's characters start with a stage that only burns away dead bodies.
             for (const auto& layer : _template->getLayers())
             {
-                if (layer->getType() != IShaderLayer::BUMP && layer->getType() != IShaderLayer::SPECULAR &&
-                    std::dynamic_pointer_cast<MapExpression>(layer->getMapExpression()))
-                {
-                    editorTex = std::static_pointer_cast<MapExpression>(layer->getMapExpression());
-                    break;
-                }
+                if (layer->getType() == IShaderLayer::BUMP || layer->getType() == IShaderLayer::SPECULAR) continue;
+
+                auto map = std::dynamic_pointer_cast<MapExpression>(layer->getMapExpression());
+                if (!map) continue;
+
+                const bool diffuse = layer->getType() == IShaderLayer::DIFFUSE;
+                if (!editorTex || diffuse) editorTex = map;
+                if (diffuse) break;
             }
         }
 
