@@ -503,6 +503,11 @@ bool RenderPreview::drawPreview()
     glMatrixMode(GL_MODELVIEW);
     glLoadMatrixd(_view.GetModelview());
 
+    // Code Modification - Engine Preview
+    if (!drawFinishedPicture())
+    {
+    // End of Code Modification - Engine Preview
+
     // Front-end render phase, collect OpenGLRenderable objects from the scene
     render::CamRenderer renderer(_view, _shaders);
     render::SceneRenderWalker sceneWalker(renderer, _view);
@@ -525,6 +530,8 @@ bool RenderPreview::drawPreview()
     {
         drawGrid();
     }
+
+    } // Code Modification - Engine Preview
 
     // Give subclasses an opportunity to render their own on-screen stuff
     onPostRender();
@@ -923,7 +930,7 @@ void RenderPreview::onGLKeyPress(wxKeyEvent& ev)
 
 void RenderPreview::_onFrame(wxTimerEvent& ev)
 {
-    if (!_renderingInProgress)
+    if (!_renderingInProgress && canAdvanceTime()) // Code Modification - Engine Preview: canAdvanceTime
     {
         _renderSystem->setTime(_renderSystem->getTime() + MSEC_PER_FRAME);
         updateFrameSelector();

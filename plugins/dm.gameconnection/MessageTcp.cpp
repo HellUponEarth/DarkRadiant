@@ -105,7 +105,7 @@ void MessageTcp::writeMessage(const char *message, int len) {
 void MessageTcp::think() {
     if (!tcp)
         return;
-    static const int BUFFER_SIZE = 1024;
+    static const int BUFFER_SIZE = 65536; // Code Modification - Engine Preview: was 1024, but a picture has megabytes
 
     //if data in buffer is too far from start, then it is moved to the beginning
     auto compactBuffer = [](std::vector<char>& vec, std::size_t& pos) -> void {

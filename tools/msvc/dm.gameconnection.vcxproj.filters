@@ -27,6 +27,12 @@
     <ClCompile Include="..\..\plugins\dm.gameconnection\MapObserver.cpp">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\plugins\dm.gameconnection\Dhewm3Process.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\plugins\dm.gameconnection\EnginePreview.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\plugins\dm.gameconnection\MessageTcp.cpp">
       <Filter>src</Filter>
     </ClCompile>
@@ -63,6 +69,12 @@
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\..\plugins\dm.gameconnection\MapObserver.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\plugins\dm.gameconnection\Dhewm3Process.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\plugins\dm.gameconnection\EnginePreview.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\..\plugins\dm.gameconnection\MessageTcp.h">
